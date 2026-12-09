@@ -1,4 +1,4 @@
-"""Flask-Webanwendung Querschnittsberechnung NN (Berechnungskern 1:1 aus Excel portiert)."""
+"""Flask-Webanwendung Kabelberechnung (Berechnungskern 1:1 aus Excel portiert)."""
 from __future__ import annotations
 
 import logging
@@ -6,18 +6,24 @@ import os
 from dataclasses import fields
 from typing import Any
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, session
 
 from querschnitt.services.calc_engine import CalcInput, evaluate, load_tables
 from querschnitt.services.excel_compat import XlError
+from querschnitt.services.kabelliste import uebernahme, zuruecksetzen
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("querschnitt")
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "kabelberechnung-secret-key-2026")
+
 TABLES = load_tables()
-INT_FIELDS = {"material", "system", "n_loaded", "leitungsart", "s_index", "verlegeart", "haeufung_anzahl", "haeufung_typ",
-              "oberschwingung", "verteilung", "schutz", "motor", "leitertemp", "pe_wahl", "du_basis"}
+INT_FIELDS = {
+    "material", "system", "n_loaded", "leitungsart", "s_index", "verlegeart",
+    "haeufung_anzahl", "haeufung_typ", "oberschwingung", "verteilung",
+    "schutz", "motor", "leitertemp", "pe_wahl", "du_basis"
+}
 
 
 def _clean(s: Any) -> str:
@@ -25,12 +31,12 @@ def _clean(s: Any) -> str:
 
 
 def options() -> dict[str, list[tuple[int, str]]]:
-    """Auswahllisten aus den Excel-Tabellen (später: Datenbank)."""
+    """Auswahllisten aus den Excel-Tabellen."""
     t = TABLES
     named = lambda codes, names: [(int(c), _clean(n)) for c, n in zip(codes, names)]  # noqa: E731
     return {
         "material": [(1, "CU – Kupfer"), (2, "AL – Aluminium")],
-        "system": [(2, "Wechselstrom"), (3, "Drehstrom")],  # Gleichstrom ist in Excel nicht wählbar (Drehfeld min. 2)
+        "system": [(2, "Wechselstrom"), (3, "Drehstrom")],
         "n_loaded": named(t["leiteranzahl"]["codes"], t["leiteranzahl"]["names"]),
         "leitungsart": named(t["leitungsart"]["codes"], t["leitungsart"]["names"]),
         "s_index": [(i + 1, f"{s} mm²") for i, s in enumerate(t["querschnitte"])],
@@ -47,7 +53,7 @@ def options() -> dict[str, list[tuple[int, str]]]:
 
 
 def parse_input(data: dict[str, Any]) -> CalcInput:
-    """Wandelt Formular/JSON in CalcInput (Dezimalkomma erlaubt). Fehlende Felder = Excel-Vorgabe."""
+    """Wandelt Formular/JSON in CalcInput (Dezimalkomma erlaubt)."""
     kw: dict[str, Any] = {}
     for f in fields(CalcInput):
         if f.name not in data or data[f.name] in ("", None):
@@ -63,24 +69,54 @@ def parse_input(data: dict[str, Any]) -> CalcInput:
 def to_json(v: Any) -> Any:
     if isinstance(v, XlError):
         return {"fehler": v.code}
+    if isinstance(v, list):
+        return [to_json(x) for x in v]
     if isinstance(v, dict):
         return {k: to_json(x) for k, x in v.items()}
     return v
 
 
+def get_kliste() -> list[dict[str, Any]]:
+    if "kabelliste" not in session:
+        session["kabelliste"] = zuruecksetzen()
+    return session["kabelliste"]
+
+
 @app.get("/")
 def index():
-    return render_template("index.html", opts=options(), v=CalcInput().__dict__, r=None, error=None)
+    inp = CalcInput()
+    v = dict(inp.__dict__)
+    v["kabel_bez"] = "Trafo->ZV"
+    res = to_json(evaluate(inp, TABLES))
+    return render_template("index.html", opts=options(), v=v, r=res, kliste=get_kliste(), error=None)
 
 
 @app.post("/")
 def rechnen():
+    action = request.form.get("action", "calc")
+    kabel_bez = request.form.get("kabel_bez", "Trafo->ZV").strip() or "Trafo->ZV"
+
+    if action == "reset":
+        session["kabelliste"] = zuruecksetzen()
+        session.modified = True
+
     try:
         inp = parse_input(request.form)
+        v = dict(inp.__dict__)
+        v["kabel_bez"] = kabel_bez
+
+        if action == "add":
+            aktuelle_liste = get_kliste()
+            neue_liste = uebernahme(aktuelle_liste, kabel_bez, inp)
+            session["kabelliste"] = to_json(neue_liste)
+            session.modified = True
+
         res = to_json(evaluate(inp, TABLES))
-        return render_template("index.html", opts=options(), v=inp.__dict__, r=res, error=None)
+        return render_template("index.html", opts=options(), v=v, r=res, kliste=get_kliste(), error=None)
     except ValueError as e:
-        return render_template("index.html", opts=options(), v=CalcInput().__dict__, r=None, error=str(e)), 400
+        v = dict(CalcInput().__dict__)
+        v["kabel_bez"] = kabel_bez
+        return render_template("index.html", opts=options(), v=v, r=None, kliste=get_kliste(), error=str(e)), 400
 
 
 @app.post("/api/berechnung")
@@ -92,7 +128,6 @@ def api_berechnung():
         inp = parse_input(data)
     except ValueError as e:
         return jsonify(fehler=str(e)), 400
-    log.info("Berechnung: %s", inp)
     return jsonify(eingabe=inp.__dict__, ergebnis=to_json(evaluate(inp, TABLES)))
 
 
@@ -103,4 +138,3 @@ def healthz():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
-
