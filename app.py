@@ -176,6 +176,9 @@ def api_berechnung():
 
 @app.get("/export/excel")
 @login_required
+
+@app.get("/export/excel")
+@login_required
 def export_excel():
     wb = Workbook()
     ws = wb.active
@@ -255,31 +258,39 @@ def export_excel():
 
             if key in yellow_keys:
                 cell.fill = fill_yellow
-    cell.font = Font(bold=True)
-    if isinstance(val, (int, float)):
-    if key in pct_keys:
-    cell.number_format = "0.00%"
-    else:
-    cell.number_format = "0.00"
-    if val == "OK":
-    cell.font = Font(bold=True, color="198754")
-    elif val == "NOT OK":
-    cell.font = Font(bold=True, color="DC3545")
+                cell.font = Font(bold=True)
+
+            if isinstance(val, (int, float)):
+                if key in pct_keys:
+                    cell.number_format = "0.00%"
+                else:
+                    cell.number_format = "0.00"
+
+            if val == "OK":
+                cell.font = Font(bold=True, color="198754")
+            elif val == "NOT OK":
+                cell.font = Font(bold=True, color="DC3545")
+
     for col_idx, (_, title) in enumerate(headers, start=1):
-    col_letter = ws.cell(row=2, column=col_idx).column_letter
-    ws.column_dimensions[col_letter].width = max(len(title) + 3, 13)
+        col_letter = ws.cell(row=2, column=col_idx).column_letter
+        ws.column_dimensions[col_letter].width = max(len(title) + 3, 13)
+
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
     filename = f"Kabelliste_{datetime.now().strftime('%Y-%m-%d_%H%M')}.xlsx"
     return send_file(
-    buf,
-    as_attachment=True,
-    download_name=filename,
-    mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        buf,
+        as_attachment=True,
+        download_name=filename,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-    @app.get("/healthz")
+
+
+@app.get("/healthz")
 def healthz():
     return {"status": "ok"}
-    if name == "main":
+
+
+if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
