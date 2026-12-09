@@ -15,8 +15,26 @@
       color: #212529;
     }
     .page-wrapper { max-width: 1550px; margin: 0 auto; }
-    h1 { font-size: 20px; font-weight: 700; margin: 0 0 12px 0; }
+    h1 { font-size: 20px; font-weight: 700; margin: 0; }
     h2 { font-size: 15px; font-weight: 700; margin: 0; color: #1f4e78; }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .btn-logout {
+      padding: 5px 12px;
+      background: #e9edf4;
+      border: 1px solid #8c8c8c;
+      border-radius: 3px;
+      color: #212529;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .btn-logout:hover { background: #d9e1f2; }
 
     .main-grid {
       display: grid;
@@ -142,11 +160,10 @@
 <body>
 <div class="page-wrapper">
 
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-    <h1 style="margin:0;">Kabelberechnung</h1>
-    <a href="/logout" style="padding:5px 12px; background:#e9edf4; border:1px solid #8c8c8c; border-radius:3px; color:#212529; text-decoration:none; font-weight:700; font-size:12px;">Abmelden</a>
+  <div class="top-bar">
+    <h1>Kabelberechnung</h1>
+    <a href="/logout" class="btn-logout">Abmelden</a>
   </div>
-
 
   <div id="error-box" class="alert-error" style="{{ '' if error else 'display:none;' }}">{{ error or '' }}</div>
 
@@ -276,31 +293,16 @@
               <td class="unit-cell">Z<sub>V</sub> / [Ω]</td>
               <td>{{ num('z_v') }}</td>
               <td class="hint-red">
-                <u>übliche Werte:</u><br>
-                0,02 Ω ab Übergabe US-Trafoausgang<br>
-                0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>
-                0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23
-              </td>
-            </tr>
-            <tr>
-              <td colspan="4" style="padding:5px;">
-                <div class="btn-row">
-                  <button type="submit" name="action" value="calc" class="excel-btn calc">Berechnen</button>
-            <tr>
-              <td colspan="4" style="padding:5px;">
-                <div class="btn-row">
-                  <button type="submit" name="action" value="calc" class="excel-btn calc">Berechnen</button>
-                  <button type="submit" name="action" value="add" class="excel-btn primary">in Kabelliste übernehmen</button>
-                  <button type="submit" name="action" value="reset" class="excel-btn">Kabelliste rückstellen</button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                übliche Werte:
 
-      <!-- RECHTE SPALTE: ERGEBNISSE -->
+                0,02 Ω ab Übergabe US-Trafoausgang
+                
+                0,50 Ω Kabelanschluss Bez. 1, 4 - 9
+                
+                0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23
+                <!-- RECHTE SPALTE: ERGEBNISSE -->
       <div>
+        {% set j3_val = (r.schaltregel.J3 if r and r.schaltregel.J3 is defined and r.schaltregel.J3 else ('OK' if r and r.schaltregel.J2 else '')) %}
         <table class="excel-table">
           <tbody>
             <tr class="box-header">
@@ -316,7 +318,7 @@
             </tr>
             <tr class="center">
               <td colspan="2" id="r_schalt_h3" class="{{ 'ok' if r and r.schaltregel.H3=='OK' else 'nok' }}">{{ show(r.schaltregel.H3) if r else '-' }}</td>
-              <td id="r_schalt_j3" class="{{ 'ok' if r and r.schaltregel.H3=='OK' else 'nok' }}">{{ r.schaltregel.H3 if r and r.schaltregel.H3 is string else '' }}</td>
+              <td id="r_schalt_j3" class="{{ 'ok' if j3_val=='OK' else 'nok' }}">{{ show(j3_val) if r else '-' }}</td>
             </tr>
             <tr>
               <td>{{ sel('du_basis') }}</td>
@@ -331,6 +333,16 @@
               <td colspan="2" class="val-blue num" id="r_z_g">{{ show(r.z_g) if r else '-' }}</td>
             </tr>
             <tr>
+              <td class="lbl-blue">zugeführte Leistung:</td>
+              <td class="unit-cell">P<sub>ZU</sub> / [kW]</td>
+              <td colspan="2" class="val-blue num" id="r_p_zu">{{ (show(r.p_zu) ~ ' kW') if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Scheinleistung:</td>
+              <td class="unit-cell">S<sub>N</sub> / [kVA]</td>
+              <td colspan="2" class="val-blue num" id="r_s_n">{{ (show(r.s_n) ~ ' kVA') if r else '-' }}</td>
+            </tr>
+            <tr>
               <td class="lbl-blue">Schutzleiter (gewählt):</td>
               <td class="unit-cell">PE</td>
               <td colspan="2" class="val-blue" id="r_pe_text">{{ (r.pe_text if r.pe_text is string else show(r.pe_text)) if r else '-' }}</td>
@@ -338,22 +350,22 @@
             <tr>
               <td class="lbl-blue">Betriebsstrom:</td>
               <td class="unit-cell">I<sub>B</sub> / [A]</td>
-              <td colspan="2" class="val-blue num" id="r_i_b">{{ show(r.i_b) if r else '-' }}</td>
+              <td colspan="2" class="val-blue num" id="r_i_b">{{ (show(r.i_b) ~ ' A') if r else '-' }}</td>
             </tr>
             <tr>
               <td class="lbl-blue">Strombelastbarkeit n x Leiter (30°C),<br><span style="font-weight:400;font-size:11px;">OHNE Reduktion:</span></td>
               <td class="unit-cell">I<sub>r</sub> / [A]</td>
-              <td colspan="2" class="val-blue num" id="r_i_r">{{ show(r.i_r) if r else '-' }}</td>
+              <td colspan="2" class="val-blue num" id="r_i_r">{{ (show(r.i_r) ~ ' A') if r else '-' }}</td>
             </tr>
             <tr>
               <td class="lbl-blue">Strombelastbarkeit Leiter GESAMT,<br><span style="font-weight:400;font-size:11px;">INKL. Reduktionsfaktoren:</span></td>
               <td class="unit-cell">I<sub>z</sub> / [A]</td>
-              <td colspan="2" class="val-yellow val-blue num" id="r_i_z">{{ show(r.i_z) if r else '-' }}</td>
+              <td colspan="2" class="val-yellow val-blue num" id="r_i_z">{{ (show(r.i_z) ~ ' A') if r else '-' }}</td>
             </tr>
             <tr>
               <td class="lbl-blue">Reserve Leitungslänge bis ΔUmax:</td>
               <td class="unit-cell">L<sub>r</sub> / [m]</td>
-              <td colspan="2" class="val-blue num" id="r_reserve_length">{{ show(r.reserve_length) if r else '-' }}</td>
+              <td colspan="2" class="val-blue num" id="r_reserve_length">{{ (show(r.reserve_length) ~ ' m') if r else '-' }}</td>
             </tr>
             <tr>
               <td class="lbl-blue">Kabelauslastung INKL. Reduktion:</td>
@@ -476,9 +488,7 @@
             <td class="num">{{ show_pct(row.auslastung) }}</td>
             <td class="num">{{ show_pct(row.du_max) }}</td>
             <td class="num">{{ show(row.du_volt) }}</td>
-            <td class="num">{{ show_pct(row.du_ist) }}</td>
-            <td class="{{ 'ok' if row.du_status=='OK' else 'nok' }}">{{ row.du_status }}</td>
-            <td class="num">{{ show(row.reserve_laenge) }}</td>
+                        <td class="num">{{ show(row.reserve_laenge) }}</td>
             <td class="{{ 'ok' if row.ausloeseregel=='OK' else 'nok' }}">{{ row.ausloeseregel }}</td>
             <td>{{ row.abschaltzeit }}</td>
             <td class="num">{{ show(row.abschaltstrom) }}</td>
@@ -550,17 +560,20 @@
       document.getElementById('r_schalt_i2').textContent = fmt(r.schaltregel.I2) + (!r.schaltregel.J1 ? ' V' : ' A');
       document.getElementById('r_schalt_j2').textContent = r.schaltregel.J2 || '';
       setStatus(document.getElementById('r_schalt_h3'), r.schaltregel.H3);
-      setStatus(document.getElementById('r_schalt_j3'), typeof r.schaltregel.H3 === 'string' ? r.schaltregel.H3 : '');
+      const j3Val = r.schaltregel.J3 ? r.schaltregel.J3 : (r.schaltregel.J2 ? 'OK' : '');
+      setStatus(document.getElementById('r_schalt_j3'), j3Val);
 
       document.getElementById('r_du').textContent = fmtPct(r.du);
       setStatus(document.getElementById('r_du_status'), r.du_status);
 
       document.getElementById('r_z_g').textContent = fmt(r.z_g);
+      document.getElementById('r_p_zu').textContent = fmt(r.p_zu) + ' kW';
+      document.getElementById('r_s_n').textContent = fmt(r.s_n) + ' kVA';
       document.getElementById('r_pe_text').textContent = fmt(r.pe_text);
-      document.getElementById('r_i_b').textContent = fmt(r.i_b);
-      document.getElementById('r_i_r').textContent = fmt(r.i_r);
-      document.getElementById('r_i_z').textContent = fmt(r.i_z);
-      document.getElementById('r_reserve_length').textContent = fmt(r.reserve_length);
+      document.getElementById('r_i_b').textContent = fmt(r.i_b) + ' A';
+      document.getElementById('r_i_r').textContent = fmt(r.i_r) + ' A';
+      document.getElementById('r_i_z').textContent = fmt(r.i_z) + ' A';
+      document.getElementById('r_reserve_length').textContent = fmt(r.reserve_length) + ' m';
       document.getElementById('r_utilization').textContent = fmtPct(r.utilization);
       document.getElementById('r_t_cond_status').textContent = fmt(r.t_cond_status) + ' °C';
 
@@ -593,3 +606,5 @@
 </script>
 </body>
 </html>
+
+            
