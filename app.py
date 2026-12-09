@@ -336,442 +336,417 @@ INDEX_HTML = """<!doctype html>
               <td class="lbl-purple">Art der Verteilung:</td>
               <td colspan="3">{{ sel('verteilung') }}</td>
             </tr>
-Vorgabe ΔUMax:
-ΔUMAX / [%]{{ num('du_max') }}
+            <tr>
+              <td class="lbl-purple">Vorgabe ΔU<sub>Max</sub>:</td>
+              <td class="unit-cell">ΔU<sub>MAX</sub> / [%]</td>
+              <td style="width: 18%;">{{ num('du_max') }}</td>
+              <td class="hint-red">
+                <u>Vorschlag Staffelung Spannungsfall:</u><br>
+                1,00 % ΔU Vorzähler Übergabe - GHV-AV<br>
+                2,50 % ΔU Nachzähler - GHV - Uv<br>
+                0,50 % ΔU Uv - letztes Betriebsgerät
+              </td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Nennspannung:</td>
+              <td class="unit-cell">U<sub>N</sub> / [V]</td>
+              <td>{{ num('u_n') }}</td>
+              <td>{{ sel('system') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Nennleistung:</td>
+              <td class="unit-cell">P<sub>N</sub> / [kW]</td>
+              <td>{{ num('p_n') }}</td>
+              <td>{{ sel('motor') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Wirkungsgrad:</td>
+              <td class="unit-cell">η</td>
+              <td>{{ num('eta') }}</td>
+              <td>{{ sel('leitungsart') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Leistungsfaktor:</td>
+              <td class="unit-cell">cos φ</td>
+              <td>{{ num('cos_phi') }}</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Nennstrom Überstrom-schutzeinrichtung:</td>
+              <td class="unit-cell">I<sub>N</sub> / [A]</td>
+              <td>{{ num('i_n') }}</td>
+              <td>{{ sel('schutz') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Querschnitt Aussenleiter:<br><span style="font-weight:400;font-size:11px;">(einfache Strecke 1 x S):</span></td>
+              <td colspan="2">{{ sel('s_index') }}</td>
+              <td>
+                <div class="flex-2">
+                  {{ sel('n_loaded') }}
+                  {{ sel('material') }}
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">n x Anzahl Strecken Parallelleiter:</td>
+              <td class="unit-cell">n / [ST]</td>
+              <td colspan="2">{{ num('n_par') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">einfache Leitungslänge:</td>
+              <td class="unit-cell">L / [m]</td>
+              <td colspan="2">{{ num('length') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Schutzleiterquerschnitt und Wahl Leiterisolierung:</td>
+              <td colspan="2">{{ sel('pe_wahl') }}</td>
+              <td>{{ sel('leitertemp') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">ört. Umgebungs-temperatur:</td>
+              <td class="unit-cell">[°C]</td>
+              <td colspan="2">{{ num('t_amb') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Anteil Oberschwingungsstrom (3.Ord.) % Außenleiterstrom:</td>
+              <td colspan="3">{{ sel('oberschwingung') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Beeinflussung Häufung:</td>
+              <td colspan="2">{{ num('haeufung_anzahl') }}</td>
+              <td>{{ sel('haeufung_typ') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Referenzverlegeart Leitungsanlage:</td>
+              <td colspan="3">{{ sel('verlegeart') }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-purple">Netzvorimpedanz<br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td>
+              <td class="unit-cell">Z<sub>V</sub> / [Ω]</td>
+              <td>{{ num('z_v') }}</td>
+              <td class="hint-red">
+                <u>übliche Werte:</u><br>
+                0,02 Ω ab Übergabe US-Trafoausgang<br>
+                0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>
+                0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23
+              </td>
+            </tr>
+            <tr>
+              <td colspan="4" style="padding:5px;">
+                <div class="btn-row">
+                  <button type="submit" name="action" value="calc" class="excel-btn calc">Berechnen</button>
+                  <button type="submit" name="action" value="add" class="excel-btn primary">in Kabelliste übernehmen</button>
+                  <button type="submit" name="action" value="reset" class="excel-btn">Kabelliste rückstellen</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-                1,00 % ΔU Vorzähler Übergabe - GHV-AV
+      <div>
+        {% set sr = r.schaltregel if (r and r.schaltregel is mapping) else {} %}
+        {% set ar = r.ausloeseregel if (r and r.ausloeseregel is mapping) else {} %}
+        {% set j3_val = sr.get('J3') or ('OK' if sr.get('J2') else '') %}
+        <table class="excel-table">
+          <tbody>
+            <tr class="box-header">
+              <td rowspan="3" style="width: 44%;">Schaltstromregel OD. Schaltfaktor:</td>
+              <td class="small" id="r_schalt_h1">{{ show(sr.get('H1', 'Ik1p ≥ Isd')) }}</td>
+              <td class="small">≥ Isd</td>
+              <td class="small" id="r_schalt_j1">{{ sr.get('J1') or 'ta <' }}</td>
+            </tr>
+            <tr class="center bold num">
+              <td id="r_schalt_h2">{{ (show(sr.get('H2')) ~ ' A') if sr else '-' }}</td>
+              <td id="r_schalt_i2">{{ (show(sr.get('I2')) ~ (' V' if not sr.get('J1') else ' A')) if sr else '-' }}</td>
+              <td id="r_schalt_j2">{{ sr.get('J2', '-') }}</td>
+            </tr>
+            <tr class="center">
+              <td colspan="2" id="r_schalt_h3" class="{{ 'ok' if sr.get('H3')=='OK' else 'nok' }}">{{ show(sr.get('H3', '-')) }}</td>
+              <td id="r_schalt_j3" class="{{ 'ok' if j3_val=='OK' else 'nok' }}">{{ show(j3_val) if j3_val else '-' }}</td>
+            </tr>
+            <tr>
+              <td>{{ sel('du_basis') }}</td>
+              <td class="lbl-blue center">IST ΔU:</td>
+              <td class="val-blue num" id="r_du">{{ show_pct(r.du) if r else '-' }}</td>
+              <td class="center {{ 'ok' if r and r.du_status=='OK' else 'nok' }}" id="r_du_status">{{ r.du_status if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">gesamt Impedanz Fehlerschleife:</td>
+              <td class="unit-cell">Z<sub>g</sub> / [Ω]</td>
+              <td colspan="2" class="val-blue num" id="r_z_g">{{ show(r.z_g) if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">zugeführte Leistung:</td>
+              <td class="unit-cell">P<sub>ZU</sub> / [kW]</td>
+              <td colspan="2" class="val-blue num" id="r_p_zu">{{ (show(r.p_zu) ~ ' kW') if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Scheinleistung:</td>
+              <td class="unit-cell">S<sub>N</sub> / [kVA]</td>
+              <td colspan="2" class="val-blue num" id="r_s_n">{{ (show(r.s_n) ~ ' kVA') if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Schutzleiter (gewählt):</td>
+              <td class="unit-cell">PE</td>
+              <td colspan="2" class="val-blue" id="r_pe_text">{{ (r.pe_text if r.pe_text is string else show(r.pe_text)) if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Betriebsstrom:</td>
+              <td class="unit-cell">I<sub>B</sub> / [A]</td>
+              <td colspan="2" class="val-blue num" id="r_i_b">{{ (show(r.i_b) ~ ' A') if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Strombelastbarkeit n x Leiter (30°C),<br><span style="font-weight:400;font-size:11px;">OHNE Reduktion:</span></td>
+              <td class="unit-cell">I<sub>r</sub> / [A]</td>
+              <td colspan="2" class="val-blue num" id="r_i_r">{{ (show(r.i_r) ~ ' A') if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Strombelastbarkeit Leiter GESAMT,<br><span style="font-weight:400;font-size:11px;">INKL. Reduktionsfaktoren:</span></td>
+              <td class="unit-cell">I<sub>z</sub> / [A]</td>
+              <td colspan="2" class="val-yellow val-blue num" id="r_i_z">{{ (show(r.i_z) ~ ' A') if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Reserve Leitungslänge bis ΔUmax:</td>
+              <td class="unit-cell">L<sub>r</sub> / [m]</td>
+              <td colspan="2" class="val-blue num" id="r_reserve_length">{{ (show(r.reserve_length) ~ ' m') if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Kabelauslastung INKL. Reduktion:</td>
+              <td class="unit-cell">[%] / [°C]</td>
+              <td class="val-blue num" id="r_utilization">{{ show_pct(r.utilization) if r else '-' }}</td>
+              <td class="val-blue num" id="r_t_cond_status">{{ (show(r.t_cond_status) ~ ' °C') if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">Temperatur u. Leiterisolierung:</span></td>
+              <td class="unit-cell">f<sub>1</sub></td>
+              <td colspan="2" class="val-blue num" id="r_f1">{{ show(r.f1) if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">Einwirkung auf Neutralleiter (3. Ord.):</span></td>
+              <td class="unit-cell">f<sub>3</sub></td>
+              <td colspan="2" class="val-blue num" id="r_f3">{{ show(r.f3) if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">durch Häufung der Leitungsanlage:</span></td>
+              <td class="unit-cell">f<sub>4</sub></td>
+              <td colspan="2" class="val-blue num" id="r_f4">{{ show(r.f4) if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td rowspan="3" class="lbl-blue">Nennstromregel:</td>
+              <td class="unit-cell">I<sub>B</sub> ≤</td>
+              <td class="unit-cell">I<sub>N</sub> ≤</td>
+              <td class="unit-cell">I<sub>z</sub></td>
+            </tr>
+            <tr class="center bold num">
+              <td id="r_nr_ib">{{ show(r.i_b) if r else '-' }}</td>
+              <td id="r_nr_in">{{ ('%.2f'|format(v['i_n']|float)).replace('.',',') }}</td>
+              <td id="r_nr_iz">{{ show(r.i_z) if r else '-' }}</td>
+            </tr>
+            <tr class="center">
+              <td colspan="3" id="r_nennstromregel" class="{{ 'ok' if r and r.nennstromregel=='OK' else 'nok' }}">{{ (r.nennstromregel if r.nennstromregel is string else show(r.nennstromregel)) if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td rowspan="3" class="lbl-blue">Auslöseregel:</td>
+              <td class="unit-cell">I<sub>2</sub> ≤</td>
+              <td colspan="2" class="unit-cell">1,45 × I<sub>z</sub></td>
+            </tr>
+            <tr class="center bold num">
+              <td id="r_ar_h24">{{ show(ar.get('H24', '-')) }}</td>
+              <td colspan="2" id="r_ar_i24">{{ show(ar.get('I24', '-')) }}</td>
+            </tr>
+            <tr class="center">
+              <td colspan="3" id="r_ar_h25" class="{{ 'ok' if ar.get('H25')=='OK' else 'nok' }}">{{ show(ar.get('H25', '-')) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-                2,50 % ΔU Nachzähler - GHV - Uv
+    </div>
+  </form>
+  <div class="export-bar">
+    <h2>KABELLISTE HAUPTLEITUNGSSYSTEM</h2>
+    <a href="/export/excel" class="btn-export">Als Excel (.xlsx) herunterladen</a>
+  </div>
 
-                0,50 % ΔU Uv - letztes BetriebsgerätNennspannung:
-UN / [V]{{ num('u_n') }}{{ sel('system') }}Nennleistung:
-PN / [kW]{{ num('p_n') }}{{ sel('motor') }}Wirkungsgrad:
-η{{ num('eta') }}{{ sel('leitungsart') }}Leistungsfaktor:
-cos φ{{ num('cos_phi') }}Nennstrom Überstrom-schutzeinrichtung:
-IN / [A]{{ num('i_n') }}{{ sel('schutz') }}Querschnitt Aussenleiter:
-(einfache Strecke 1 x S):
-{{ sel('s_index') }}n x Anzahl Strecken Parallelleiter:
-n / [ST]{{ num('n_par') }}einfache Leitungslänge:
-L / [m]{{ num('length') }}Schutzleiterquerschnitt und Wahl Leiterisolierung:
-{{ sel('pe_wahl') }}{{ sel('leitertemp') }}ört. Umgebungs-temperatur:
-[°C]{{ num('t_amb') }}Anteil Oberschwingungsstrom (3.Ord.) % Außenleiterstrom:
-{{ sel('oberschwingung') }}Beeinflussung Häufung:
-{{ num('haeufung_anzahl') }}{{ sel('haeufung_typ') }}Referenzverlegeart Leitungsanlage:
-{{ sel('verlegeart') }}Netzvorimpedanz
-(bis Berechnungsbeginn):
-ZV / [Ω]{{ num('z_v') }}
+  <div class="kliste-wrap">
+    <table class="kliste-table">
+      <thead>
+        <tr>
+          <th>Kabelkennzeichnung</th>
+          <th>Motorzuleitung</th>
+          <th>Material</th>
+          <th class="val-yellow">n Parallel</th>
+          <th class="val-yellow">Querschnitt [mm²]</th>
+          <th>Schutzleiter</th>
+          <th class="val-yellow">Länge [m]</th>
+          <th class="val-yellow">In [A]</th>
+          <th class="val-yellow">Schutzorgan</th>
+          <th>Verlegeart</th>
+          <th>T umg [°C]</th>
+          <th>Faktoren</th>
+          <th class="val-yellow">Iz [A]</th>
+          <th class="val-yellow">IB [A]</th>
+          <th>Auslastung</th>
+          <th>max. ΔU</th>
+          <th>IST ΔU [V]</th>
+          <th>IST ΔU [%]</th>
+          <th>ΔU Status</th>
+          <th>Reserve L [m]</th>
+          <th>Auslöseregel</th>
+          <th>Abschaltzeit</th>
+          <th>Ia [A]</th>
+          <th>Ik1p [A]</th>
+          <th>Zv [Ω]</th>
+          <th>Zg [Ω]</th>
+          <th>Schaltregel</th>
+          <th>Un [V]</th>
+          <th class="val-yellow">Sn [kVA]</th>
+          <th>Pzu [kW]</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in kliste %}
+        <tr>
+          <td class="bold">{{ row.kennzeichnung }}</td>
+          {% if row.kennzeichnung == 'MUSTERBERECHNUNG' %}
+            <td colspan="29" style="color:#666; text-align:left;">(Musterzeile – wird bei Klick auf „in Kabelliste übernehmen“ überschrieben)</td>
+          {% else %}
+            <td>{{ row.motor }}</td>
+            <td>{{ row.material }}</td>
+            <td class="val-yellow num">{{ show(row.n_par) }}</td>
+            <td class="val-yellow num">{{ show(row.querschnitt) }}</td>
+            <td>{{ row.schutzleiter }}</td>
+            <td class="val-yellow num">{{ show(row.laenge) }}</td>
+            <td class="val-yellow num">{{ show(row.nennstrom) }}</td>
+            <td class="val-yellow">{{ row.schutzorgan }}</td>
+            <td>{{ row.verlegeart }}</td>
+            <td class="num">{{ show(row.t_umgebung) }}</td>
+            <td class="num">{{ show(row.faktoren_summe) }}</td>
+            <td class="val-yellow num">{{ show(row.iz) }}</td>
+            <td class="val-yellow num">{{ show(row.ib) }}</td>
+            <td class="num">{{ show_pct(row.auslastung) }}</td>
+            <td class="num">{{ show_pct(row.du_max) }}</td>
+            <td class="num">{{ show(row.du_volt) }}</td>
+            <td class="num">{{ show_pct(row.du_ist) }}</td>
+            <td class="{{ 'ok' if row.du_status=='OK' else 'nok' }}">{{ row.du_status }}</td>
+            <td class="num">{{ show(row.reserve_laenge) }}</td>
+            <td class="{{ 'ok' if row.ausloeseregel=='OK' else 'nok' }}">{{ row.ausloeseregel }}</td>
+            <td>{{ row.abschaltzeit }}</td>
+            <td class="num">{{ show(row.abschaltstrom) }}</td>
+            <td class="num">{{ show(row.ik1) }}</td>
+            <td class="num">{{ show(row.z_vor) }}</td>
+            <td class="num">{{ show(row.z_schleife) }}</td>
+            <td class="{{ 'ok' if row.schaltregel=='OK' else 'nok' }}">{{ row.schaltregel }}</td>
+            <td class="num">{{ show(row.u_n) }}</td>
+            <td class="val-yellow num">{{ show(row.s_n) }}</td>
+            <td class="num">{{ show(row.p_zu) }}</td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
-                0,02 Ω ab Übergabe US-Trafoausgang
+</div>
 
-                0,50 Ω Kabelanschluss Bez. 1, 4 - 9
-
-                0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23{% set j3_val = (r.schaltregel.J3 if r and r.schaltregel.J3 is defined and r.schaltregel.J3 else ('OK' if r and r.schaltregel.J2 else '')) %}
-
-Schaltstromregel OD. Schaltfaktor:
-	{{ show(r.schaltregel.H1) if r else 'Ik1p ≥ Isd' }}	≥ Isd	{{ (r.schaltregel.J1 or 'ta <') if r else 'ta <' }}
-{{ (show(r.schaltregel.H2) ~ ' A') if r else '-' }}
-	{{ (show(r.schaltregel.I2) ~ (' V' if not r.schaltregel.J1 else ' A')) if r else '-' }}	{{ r.schaltregel.J2 if r else '-' }}
-{{ show(r.schaltregel.H3) if r else '-' }}
-	{{ show(j3_val) if r else '-' }}
-{{ sel('du_basis') }}
-	IST ΔU:	{{ show_pct(r.du) if r else '-' }}	{{ r.du_status if r else '-' }}
-gesamt Impedanz Fehlerschleife:
-	Zg / [Ω]	{{ show(r.z_g) if r else '-' }}
-zugeführte Leistung:
-	PZU / [kW]	{{ (show(r.p_zu) ~ ' kW') if r else '-' }}
-Scheinleistung:
-	SN / [kVA]	{{ (show(r.s_n) ~ ' kVA') if r else '-' }}
-Schutzleiter (gewählt):
-	PE	{{ (r.pe_text if r.pe_text is string else show(r.pe_text)) if r else '-' }}
-Betriebsstrom:
-	IB / [A]	{{ (show(r.i_b) ~ ' A') if r else '-' }}
-Strombelastbarkeit n x Leiter (30°C),
-OHNE Reduktion:
-	Ir / [A]	{{ (show(r.i_r) ~ ' A') if r else '-' }}
-Strombelastbarkeit Leiter GESAMT,
-INKL. Reduktionsfaktoren:
-	Iz / [A]	{{ (show(r.i_z) ~ ' A') if r else '-' }}
-Reserve Leitungslänge bis ΔUmax:
-	Lr / [m]	{{ (show(r.reserve_length) ~ ' m') if r else '-' }}
-Kabelauslastung INKL. Reduktion:
-	[%] / [°C]	{{ show_pct(r.utilization) if r else '-' }}	{{ (show(r.t_cond_status) ~ ' °C') if r else '-' }}
-Reduzierung Strombelastbarkeit
-Temperatur u. Leiterisolierung:
-	f1	{{ show(r.f1) if r else '-' }}
-Reduzierung Strombelastbarkeit
-Einwirkung auf Neutralleiter (3. Ord.):
-	f3	{{ show(r.f3) if r else '-' }}
-Reduzierung Strombelastbarkeit
-durch Häufung der Leitungsanlage:
-	f4	{{ show(r.f4) if r else '-' }}
-Nennstromregel:
-	IB ≤	IN ≤	Iz
-{{ show(r.i_b) if r else '-' }}
-	{{ ('%.2f'|format(v['i_n']|float)).replace('.',',') }}	{{ show(r.i_z) if r else '-' }}
-{{ (r.nennstromregel if r.nennstromregel is string else show(r.nennstromregel)) if r else '-' }}
-Auslöseregel:
-	I2 ≤	1,45 × Iz
-{{ show(r.ausloeseregel.H24) if r else '-' }}
-	{{ show(r.ausloeseregel.I24) if r else '-' }}
-{{ (r.ausloeseregel.H25 if r.ausloeseregel.H25 is string else show(r.ausloeseregel.H25)) if r else '-' }}
-
-KABELLISTE HAUPTLEITUNGSSYSTEM
-Als Excel (.xlsx) herunterladen
-{% for row in kliste %}
-{% if row.kennzeichnung == 'MUSTERBERECHNUNG' %}
-{% else %}
-{% endif %}
-{% endfor %}
-
-Kabelkennzeichnung	Motorzuleitung	Material	n Parallel	Querschnitt [mm²]	Schutzleiter	Länge [m]	In [A]	Schutzorgan	Verlegeart	T umg [°C]	Faktoren	Iz [A]	IB [A]	Auslastung	max. ΔU	IST ΔU [V]	IST ΔU [%]	ΔU Status	Reserve L [m]	Auslöseregel	Abschaltzeit	Ia [A]	Ik1p [A]	Zv [Ω]	Zg [Ω]	Schaltregel	Un [V]	Sn [kVA]	Pzu [kW]
-{{ row.kennzeichnung }}
-	(Musterzeile – wird bei Klick auf „in Kabelliste übernehmen“ überschrieben)	{{ row.motor }}	{{ row.material }}	{{ show(row.n_par) }}	{{ show(row.querschnitt) }}	{{ row.schutzleiter }}	{{ show(row.laenge) }}	{{ show(row.nennstrom) }}	{{ row.schutzorgan }}	{{ row.verlegeart }}	{{ show(row.t_umgebung) }}	{{ show(row.faktoren_summe) }}	{{ show(row.iz) }}	{{ show(row.ib) }}	{{ show_pct(row.auslastung) }}	{{ show_pct(row.du_max) }}	{{ show(row.du_volt) }}	{{ show_pct(row.du_ist) }}	{{ row.du_status }}	{{ show(row.reserve_laenge) }}	{{ row.ausloeseregel }}	{{ row.abschaltzeit }}	{{ show(row.abschaltstrom) }}	{{ show(row.ik1) }}	{{ show(row.z_vor) }}	{{ show(row.z_schleife) }}	{{ row.schaltregel }}	{{ show(row.u_n) }}	{{ show(row.s_n) }}	{{ show(row.p_zu) }}
-
+<script>
 (function() {
-const form = document.getElementById('calc-form');
-const errBox = document.getElementById('error-box');
-let timer = null;
-function fmt(x) {
-if (x === null || x === undefined) return '-';
-if (typeof x === 'object' && x.fehler) return x.fehler;
-if (typeof x === 'number') return x.toFixed(2).replace('.', ',');
-return String(x);
-}
-function fmtPct(x) {
-if (x === null || x === undefined) return '-';
-if (typeof x === 'object' && x.fehler) return x.fehler;
-if (typeof x === 'number') return (x * 100).toFixed(2).replace('.', ',') + ' %';
-return String(x);
-}
-function setStatus(el, val) {
-const txt = fmt(val);
-el.textContent = txt;
-el.className = 'center ' + (txt === 'OK' ? 'ok' : 'nok');
-}
-async function liveCalc() {
-const fd = new FormData(form);
-const payload = {};
-fd.forEach((v, k) => { payload[k] = v; });
-try {
-const res = await fetch('/api/berechnung', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify(payload)
-});
-const data = await res.json();
-if (!res.ok || data.fehler || data.error) {
-errBox.textContent = data.fehler || data.error || 'Berechnungsfehler';
-errBox.style.display = 'block';
-return;
-}
-errBox.style.display = 'none';
-const r = data.ergebnis || data.result || data;
-document.getElementById('r_schalt_h1').textContent = fmt(r.schaltregel.H1);
-document.getElementById('r_schalt_j1').textContent = r.schaltregel.J1 || 'ta <';
-document.getElementById('r_schalt_h2').textContent = fmt(r.schaltregel.H2) + ' A';
-document.getElementById('r_schalt_i2').textContent = fmt(r.schaltregel.I2) + (!r.schaltregel.J1 ? ' V' : ' A');
-document.getElementById('r_schalt_j2').textContent = r.schaltregel.J2 || '';
-setStatus(document.getElementById('r_schalt_h3'), r.schaltregel.H3);
-const j3Val = r.schaltregel.J3 ? r.schaltregel.J3 : (r.schaltregel.J2 ? 'OK' : '');
-setStatus(document.getElementById('r_schalt_j3'), j3Val);
-document.getElementById('r_du').textContent = fmtPct(r.du);
-setStatus(document.getElementById('r_du_status'), r.du_status);
-document.getElementById('r_z_g').textContent = fmt(r.z_g);
-document.getElementById('r_p_zu').textContent = fmt(r.p_zu) + ' kW';
-document.getElementById('r_s_n').textContent = fmt(r.s_n) + ' kVA';
-document.getElementById('r_pe_text').textContent = fmt(r.pe_text);
-document.getElementById('r_i_b').textContent = fmt(r.i_b) + ' A';
-document.getElementById('r_i_r').textContent = fmt(r.i_r) + ' A';
-document.getElementById('r_i_z').textContent = fmt(r.i_z) + ' A';
-document.getElementById('r_reserve_length').textContent = fmt(r.reserve_length) + ' m';
-document.getElementById('r_utilization').textContent = fmtPct(r.utilization);
-document.getElementById('r_t_cond_status').textContent = fmt(r.t_cond_status) + ' °C';
-document.getElementById('r_f1').textContent = fmt(r.f1);
-document.getElementById('r_f3').textContent = fmt(r.f3);
-document.getElementById('r_f4').textContent = fmt(r.f4);
-const inNum = parseFloat(String(payload.i_n || '0').replace(',', '.'));
-document.getElementById('r_nr_ib').textContent = fmt(r.i_b);
-document.getElementById('r_nr_in').textContent = isNaN(inNum) ? (payload.i_n || '') : inNum.toFixed(2).replace('.', ',');
-document.getElementById('r_nr_iz').textContent = fmt(r.i_z);
-setStatus(document.getElementById('r_nennstromregel'), r.nennstromregel);
-document.getElementById('r_ar_h24').textContent = fmt(r.ausloeseregel.H24);
-document.getElementById('r_ar_i24').textContent = fmt(r.ausloeseregel.I24);
-setStatus(document.getElementById('r_ar_h25'), r.ausloeseregel.H25);
-} catch (e) {
-}
-}
-form.querySelectorAll('input, select').forEach(el => {
-el.addEventListener('change', liveCalc);
-el.addEventListener('input', () => {
-clearTimeout(timer);
-timer = setTimeout(liveCalc, 200);
-});
-});
-})();
+  const form = document.getElementById('calc-form');
+  const errBox = document.getElementById('error-box');
+  let timer = null;
 
-"""
+  function fmt(x) {
+    if (x === null || x === undefined) return '-';
+    if (typeof x === 'object' && x.fehler) return x.fehler;
+    if (typeof x === 'number') return x.toFixed(2).replace('.', ',');
+    return String(x);
+  }
 
-def login_required(view):
-    @wraps(view)
-    def wrapped(*args, **kwargs):
-        if not session.get("logged_in"):
-            if request.path.startswith("/api/"):
-                return jsonify(fehler="Nicht angemeldet"), 401
-            return redirect(url_for("login"))
-        return view(*args, **kwargs)
-    return wrapped
+  function fmtPct(x) {
+    if (x === null || x === undefined) return '-';
+    if (typeof x === 'object' && x.fehler) return x.fehler;
+    if (typeof x === 'number') return (x * 100).toFixed(2).replace('.', ',') + ' %';
+    return String(x);
+  }
 
+  function setStatus(el, val) {
+    const txt = fmt(val);
+    el.textContent = txt;
+    el.className = 'center ' + (txt === 'OK' ? 'ok' : 'nok');
+  }
 
-def _clean(s: Any) -> str:
-    return " ".join(str(s).split())
+  async function liveCalc() {
+    const fd = new FormData(form);
+    const payload = {};
+    fd.forEach((v, k) => { payload[k] = v; });
 
+    try {
+      const res = await fetch('/api/berechnung', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || data.fehler || data.error) {
+        errBox.textContent = data.fehler || data.error || 'Berechnungsfehler';
+        errBox.style.display = 'block';
+        return;
+      }
+      errBox.style.display = 'none';
+      const r = data.ergebnis || data.result || data;
 
-def options() -> dict[str, list[tuple[int, str]]]:
-    """Auswahllisten aus den Excel-Tabellen."""
-    t = TABLES
-    named = lambda codes, names: [(int(c), _clean(n)) for c, n in zip(codes, names)]  # noqa: E731
-    return {
-        "material": [(1, "CU – Kupfer"), (2, "AL – Aluminium")],
-        "system": [(2, "Wechselstrom"), (3, "Drehstrom")],
-        "n_loaded": named(t["leiteranzahl"]["codes"], t["leiteranzahl"]["names"]),
-        "leitungsart": named(t["leitungsart"]["codes"], t["leitungsart"]["names"]),
-        "s_index": [(i + 1, f"{s} mm²") for i, s in enumerate(t["querschnitte"])],
-        "verlegeart": [(int(c), f"{L}: {_clean(n)}") for c, L, n in zip(t["verlegeart"]["codes"], t["verlegeart"]["letters"], t["verlegeart"]["names"])],
-        "haeufung_typ": [(int(c), _clean(n)) for c, n in zip(t["haeufung"]["typen"], t["haeufung"]["namen"])],
-        "oberschwingung": named(t["oberschwingung"]["codes"], t["oberschwingung"]["namen"]),
-        "verteilung": named(t["verteilung"]["codes"], t["verteilung"]["namen"]),
-        "schutz": named(t["ueberstromschutz"]["codes"], t["ueberstromschutz"]["namen"]),
-        "motor": named(t["motor"]["codes"], t["motor"]["namen"]),
-        "leitertemp": named(t["leitertemperatur"]["codes"], t["leitertemperatur"]["namen"]),
-        "pe_wahl": [(1, "VOLL (gleicher Querschnitt)"), (2, "REDUZIERT")],
-        "du_basis": [(1, "Nennstrom In"), (2, "Betriebsstrom IB")],
+      document.getElementById('r_schalt_h1').textContent = fmt(r.schaltregel.H1);
+      document.getElementById('r_schalt_j1').textContent = r.schaltregel.J1 || 'ta <';
+      document.getElementById('r_schalt_h2').textContent = fmt(r.schaltregel.H2) + ' A';
+      document.getElementById('r_schalt_i2').textContent = fmt(r.schaltregel.I2) + (!r.schaltregel.J1 ? ' V' : ' A');
+      document.getElementById('r_schalt_j2').textContent = r.schaltregel.J2 || '';
+      setStatus(document.getElementById('r_schalt_h3'), r.schaltregel.H3);
+      const j3Val = r.schaltregel.J3 ? r.schaltregel.J3 : (r.schaltregel.J2 ? 'OK' : '');
+      setStatus(document.getElementById('r_schalt_j3'), j3Val);
+
+      document.getElementById('r_du').textContent = fmtPct(r.du);
+      setStatus(document.getElementById('r_du_status'), r.du_status);
+
+      document.getElementById('r_z_g').textContent = fmt(r.z_g);
+      document.getElementById('r_p_zu').textContent = fmt(r.p_zu) + ' kW';
+      document.getElementById('r_s_n').textContent = fmt(r.s_n) + ' kVA';
+      document.getElementById('r_pe_text').textContent = fmt(r.pe_text);
+      document.getElementById('r_i_b').textContent = fmt(r.i_b) + ' A';
+      document.getElementById('r_i_r').textContent = fmt(r.i_r) + ' A';
+      document.getElementById('r_i_z').textContent = fmt(r.i_z) + ' A';
+      document.getElementById('r_reserve_length').textContent = fmt(r.reserve_length) + ' m';
+      document.getElementById('r_utilization').textContent = fmtPct(r.utilization);
+      document.getElementById('r_t_cond_status').textContent = fmt(r.t_cond_status) + ' °C';
+
+      document.getElementById('r_f1').textContent = fmt(r.f1);
+      document.getElementById('r_f3').textContent = fmt(r.f3);
+      document.getElementById('r_f4').textContent = fmt(r.f4);
+
+      const inNum = parseFloat(String(payload.i_n || '0').replace(',', '.'));
+      document.getElementById('r_nr_ib').textContent = fmt(r.i_b);
+      document.getElementById('r_nr_in').textContent = isNaN(inNum) ? (payload.i_n || '') : inNum.toFixed(2).replace('.', ',');
+      document.getElementById('r_nr_iz').textContent = fmt(r.i_z);
+      setStatus(document.getElementById('r_nennstromregel'), r.nennstromregel);
+
+      document.getElementById('r_ar_h24').textContent = fmt(r.ausloeseregel.H24);
+      document.getElementById('r_ar_i24').textContent = fmt(r.ausloeseregel.I24);
+      setStatus(document.getElementById('r_ar_h25'), r.ausloeseregel.H25);
+    } catch (e) {
     }
+  }
+
+  form.querySelectorAll('input, select').forEach(el => {
+    el.addEventListener('change', liveCalc);
+    el.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(liveCalc, 200);
+    });
+  });
+})();
+</script>
+</body>
+</html>"""
 
 
-def parse_input(data: dict[str, Any]) -> CalcInput:
-    """Wandelt Formular/JSON in CalcInput (Dezimalkomma und Prozent-Eingabe erlaubt)."""
-    kw: dict[str, Any] = {}
-    for f in fields(CalcInput):
-        if f.name not in data or data[f.name] in ("", None):
-            continue
-        raw = str(data[f.name]).strip().replace("%", "").replace(",", ".")
-        try:
-            val = int(float(raw)) if f.name in INT_FIELDS else float(raw)
-            if f.name == "du_max" and val >= 0.2:
-                val = val / 100.0
-            kw[f.name] = val
-        except ValueError:
-            raise ValueError(f"Ungültiger Wert für '{f.name}': {data[f.name]!r}") from None
-    return CalcInput(**kw)
-
-
-def to_json(v: Any) -> Any:
-    if isinstance(v, XlError):
-        return {"fehler": v.code}
-    if isinstance(v, list):
-        return [to_json(x) for x in v]
-    if isinstance(v, dict):
-        return {k: to_json(x) for k, x in v.items()}
-    return v
-
-
-def get_kliste() -> list[dict[str, Any]]:
-    if "kabelliste" not in session:
-        session["kabelliste"] = zuruecksetzen()
-    return session["kabelliste"]
-
-
-def _format_v(inp: CalcInput, kabel_bez: str) -> dict[str, Any]:
-    v = dict(inp.__dict__)
-    v["kabel_bez"] = kabel_bez
-    v["du_max"] = f"{inp.du_max * 100:.2f}".replace(".", ",")
-    return v
-
-
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    if request.method == "POST":
-        user = request.form.get("username", "").strip()
-        pw = request.form.get("password", "")
-        if hmac.compare_digest(user, APP_USER) and hmac.compare_digest(pw, APP_PASS):
-            session["logged_in"] = True
-            session["username"] = user
-            return redirect(url_for("index"))
-        return render_template_string(LOGIN_HTML, error="Benutzername oder Passwort ist falsch."), 401
-    return render_template_string(LOGIN_HTML, error=None)
-
-
-@app.get("/logout")
-def logout():
-    session.clear()
-    return redirect(url_for("login"))
-
-
-@app.get("/")
-@login_required
-def index():
-    inp = CalcInput()
-    res = to_json(evaluate(inp, TABLES))
-    return render_template_string(INDEX_HTML, opts=options(), v=_format_v(inp, "Trafo->ZV"), r=res, kliste=get_kliste(), error=None)
-
-
-@app.post("/")
-@login_required
-def rechnen():
-    action = request.form.get("action", "calc")
-    kabel_bez = request.form.get("kabel_bez", "Trafo->ZV").strip() or "Trafo->ZV"
-
-    if action == "reset":
-        session["kabelliste"] = zuruecksetzen()
-        session.modified = True
-
-    try:
-        inp = parse_input(request.form)
-        if action == "add":
-            aktuelle_liste = get_kliste()
-            neue_liste = uebernahme(aktuelle_liste, kabel_bez, inp)
-            session["kabelliste"] = to_json(neue_liste)
-            session.modified = True
-
-        res = to_json(evaluate(inp, TABLES))
-        return render_template_string(INDEX_HTML, opts=options(), v=_format_v(inp, kabel_bez), r=res, kliste=get_kliste(), error=None)
-    except ValueError as e:
-        return render_template_string(INDEX_HTML, opts=options(), v=_format_v(CalcInput(), kabel_bez), r=None, kliste=get_kliste(), error=str(e)), 400
-
-
-@app.post("/api/berechnung")
-@login_required
-def api_berechnung():
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify(fehler="JSON-Objekt erwartet"), 400
-    try:
-        inp = parse_input(data)
-    except ValueError as e:
-        return jsonify(fehler=str(e)), 400
-    return jsonify(eingabe=inp.__dict__, ergebnis=to_json(evaluate(inp, TABLES)))
-
-
-@app.get("/export/excel")
-@login_required
-def export_excel():
-    """Exportiert die aktuelle Kabelliste als formatierte .xlsx-Datei."""
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Kabelliste"
-
-    headers = [
-        ("kennzeichnung", "Kabelkennzeichnung"),
-        ("motor", "Motorzuleitung"),
-        ("material", "CU- oder AL-Leiter"),
-        ("n_par", "n Parallelleiter"),
-        ("querschnitt", "Querschnitt Außenleiter [mm²]"),
-        ("schutzleiter", "Querschnitt Schutzleiter"),
-        ("laenge", "Leitungslänge [m]"),
-        ("nennstrom", "Nennstrom In [A]"),
-        ("schutzorgan", "Überstromschutzeinrichtung"),
-        ("verlegeart", "Referenzverlegeart"),
-        ("t_umgebung", "Umgebungstemp. [°C]"),
-        ("faktoren_summe", "Summe Reduktionsfaktoren"),
-        ("iz", "Iz GESAMT [A]"),
-        ("ib", "Betriebsstrom IB [A]"),
-        ("auslastung", "Kabelauslastung [%]"),
-        ("du_max", "max. zul. ΔU [%]"),
-        ("du_volt", "IST ΔU [V]"),
-        ("du_ist", "IST ΔU [%]"),
-        ("du_status", "ΔU Status"),
-        ("reserve_laenge", "Reserve Leitungslänge [m]"),
-        ("ausloeseregel", "Auslöseregel Überlast"),
-        ("abschaltzeit", "Vorgabe Abschaltzeit [s]"),
-        ("abschaltstrom", "notw. Abschaltstrom Ia [A]"),
-        ("ik1", "Kurzschlussstrom Ik1p [A]"),
-        ("z_vor", "Netzvorimpedanz Zv [Ω]"),
-        ("z_schleife", "Schleifenimpedanz Zg [Ω]"),
-        ("schaltregel", "Schaltstromregel"),
-        ("u_n", "Nennspannung Un [V]"),
-        ("s_n", "Scheinleistung Sn [kVA]"),
-        ("p_zu", "zugeführte Leistung Pzu [kW]"),
-    ]
-
-    yellow_keys = {"n_par", "querschnitt", "laenge", "nennstrom", "schutzorgan", "iz", "ib", "s_n"}
-    pct_keys = {"auslastung", "du_max", "du_ist"}
-
-    thin = Side(border_style="thin", color="8C8C8C")
-    border = Border(left=thin, right=thin, top=thin, bottom=thin)
-    fill_title = PatternFill("solid", fgColor="1F4E78")
-    fill_header = PatternFill("solid", fgColor="D9E1F2")
-    fill_yellow = PatternFill("solid", fgColor="FFF2CC")
-
-    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(headers))
-    title_cell = ws.cell(row=1, column=1, value="KABELLISTE HAUPTLEITUNGSSYSTEM")
-    title_cell.font = Font(bold=True, size=13, color="FFFFFF")
-    title_cell.fill = fill_title
-    title_cell.alignment = Alignment(horizontal="left", vertical="center")
-    ws.row_dimensions[1].height = 24
-
-    ws.row_dimensions[2].height = 32
-    for col_idx, (key, title) in enumerate(headers, start=1):
-        cell = ws.cell(row=2, column=col_idx, value=title)
-        cell.font = Font(bold=True, size=10)
-        cell.fill = fill_yellow if key in yellow_keys else fill_header
-        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        cell.border = border
-
-    for row_idx, row in enumerate(get_kliste(), start=3):
-        if row.get("kennzeichnung") == MUSTER:
-            cell = ws.cell(row=row_idx, column=1, value=MUSTER)
-            cell.font = Font(italic=True, color="666666")
-            continue
-
-        for col_idx, (key, _) in enumerate(headers, start=1):
-            val = row.get(key)
-            if isinstance(val, dict) and "fehler" in val:
-                val = val["fehler"]
-
-            cell = ws.cell(row=row_idx, column=col_idx, value=val)
-            cell.border = border
-            cell.alignment = Alignment(horizontal="center", vertical="center")
-
-            if key in yellow_keys:
-                cell.fill = fill_yellow
-                cell.font = Font(bold=True)
-
-            if isinstance(val, (int, float)):
-                if key in pct_keys:
-                    cell.number_format = "0.00%"
-                else:
-                    cell.number_format = "0.00"
-
-            if val == "OK":
-                cell.font = Font(bold=True, color="198754")
-            elif val == "NOT OK":
-                cell.font = Font(bold=True, color="DC3545")
-
-    for col_idx, (_, title) in enumerate(headers, start=1):
-        col_letter = ws.cell(row=2, column=col_idx).column_letter
-        ws.column_dimensions[col_letter].width = max(len(title) + 3, 13)
-
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    filename = f"Kabelliste_{datetime.now().strftime('%Y-%m-%d_%H%M')}.xlsx"
-    return send_file(
-        buf,
-        as_attachment=True,
-        download_name=filename,
-        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
-
-
-@app.get("/healthz")
-def healthz():
-    return {"status": "ok"}
-@app.errorhandler(Exception)
-def handle_exception(e):
-    import traceback
-    log.exception("Serverfehler")
-    return f"<pre style='background:#f8d7da;color:#842029;padding:16px;'>{traceback.format_exc()}</pre>", 500
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
 
