@@ -1,20 +1,22 @@
 """Flask-Webanwendung Kabelberechnung (Berechnungskern 1:1 aus Excel portiert)."""
 from __future__ import annotations
 
+import hmac
 import io
 import logging
 import os
 from dataclasses import fields
 from datetime import datetime
+from functools import wraps
 from typing import Any
 
-from flask import Flask, jsonify, render_template, request, send_file, session
+from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 from querschnitt.services.calc_engine import CalcInput, evaluate, load_tables
 from querschnitt.services.excel_compat import XlError
-from querschnitt.services.kabelliste import COLUMNS, MUSTER, uebernahme, zuruecksetzen
+from querschnitt.services.kabelliste import MUSTER, uebernahme, zuruecksetzen
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("querschnitt")
@@ -22,12 +24,27 @@ log = logging.getLogger("querschnitt")
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "kabelberechnung-secret-key-2026")
 
+# Zugangsdaten (können auf Render als Umgebungsvariablen APP_USER / APP_PASS gesetzt werden)
+APP_USER = os.environ.get("APP_USER", "admin")
+APP_PASS = os.environ.get("APP_PASS", "kabel2026")
+
 TABLES = load_tables()
 INT_FIELDS = {
     "material", "system", "n_loaded", "leitungsart", "s_index", "verlegeart",
     "haeufung_anzahl", "haeufung_typ", "oberschwingung", "verteilung",
     "schutz", "motor", "leitertemp", "pe_wahl", "du_basis"
 }
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("logged_in"):
+            if request.path.startswith("/api/"):
+                return jsonify(fehler="Nicht angemeldet"), 401
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+    return wrapped
 
 
 def _clean(s: Any) -> str:
@@ -96,7 +113,27 @@ def _format_v(inp: CalcInput, kabel_bez: str) -> dict[str, Any]:
     return v
 
 
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        user = request.form.get("username", "").strip()
+        pw = request.form.get("password", "")
+        if hmac.compare_digest(user, APP_USER) and hmac.compare_digest(pw, APP_PASS):
+            session["logged_in"] = True
+            session["username"] = user
+            return redirect(url_for("index"))
+        return render_template("login.html", error="Benutzername oder Passwort ist falsch."), 401
+    return render_template("login.html", error=None)
+
+
+@app.get("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
 @app.get("/")
+@login_required
 def index():
     inp = CalcInput()
     res = to_json(evaluate(inp, TABLES))
@@ -104,6 +141,7 @@ def index():
 
 
 @app.post("/")
+@login_required
 def rechnen():
     action = request.form.get("action", "calc")
     kabel_bez = request.form.get("kabel_bez", "Trafo->ZV").strip() or "Trafo->ZV"
@@ -127,6 +165,7 @@ def rechnen():
 
 
 @app.post("/api/berechnung")
+@login_required
 def api_berechnung():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -139,6 +178,7 @@ def api_berechnung():
 
 
 @app.get("/export/excel")
+@login_required
 def export_excel():
     """Exportiert die aktuelle Kabelliste als formatierte .xlsx-Datei."""
     wb = Workbook()
@@ -187,7 +227,6 @@ def export_excel():
     fill_header = PatternFill("solid", fgColor="D9E1F2")
     fill_yellow = PatternFill("solid", fgColor="FFF2CC")
 
-    # Titelzeile
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(headers))
     title_cell = ws.cell(row=1, column=1, value="KABELLISTE HAUPTLEITUNGSSYSTEM")
     title_cell.font = Font(bold=True, size=13, color="FFFFFF")
@@ -195,7 +234,6 @@ def export_excel():
     title_cell.alignment = Alignment(horizontal="left", vertical="center")
     ws.row_dimensions[1].height = 24
 
-    # Spaltenköpfe (Zeile 2)
     ws.row_dimensions[2].height = 32
     for col_idx, (key, title) in enumerate(headers, start=1):
         cell = ws.cell(row=2, column=col_idx, value=title)
@@ -204,7 +242,6 @@ def export_excel():
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         cell.border = border
 
-    # Datenzeilen ab Zeile 3
     for row_idx, row in enumerate(get_kliste(), start=3):
         if row.get("kennzeichnung") == MUSTER:
             cell = ws.cell(row=row_idx, column=1, value=MUSTER)
@@ -235,7 +272,6 @@ def export_excel():
             elif val == "NOT OK":
                 cell.font = Font(bold=True, color="DC3545")
 
-    # Spaltenbreiten automatisch anpassen
     for col_idx, (_, title) in enumerate(headers, start=1):
         col_letter = ws.cell(row=2, column=col_idx).column_letter
         ws.column_dimensions[col_letter].width = max(len(title) + 3, 13)
@@ -248,7 +284,7 @@ def export_excel():
         buf,
         as_attachment=True,
         download_name=filename,
-            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
 
 
