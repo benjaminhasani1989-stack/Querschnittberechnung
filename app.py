@@ -177,8 +177,6 @@ def api_berechnung():
 @app.get("/export/excel")
 @login_required
 
-@app.get("/export/excel")
-@login_required
 def export_excel():
     wb = Workbook()
     ws = wb.active
