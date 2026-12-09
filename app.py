@@ -511,7 +511,6 @@ timer = setTimeout(liveCalc, 200);
 
 """
 
-
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -772,12 +771,6 @@ def handle_exception(e):
     import traceback
     log.exception("Serverfehler")
     return f"<pre style='background:#f8d7da;color:#842029;padding:16px;'>{traceback.format_exc()}</pre>", 500
-
-
-@app.get("/healthz")
-def healthz():
-    return {"status": "ok"}
-
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
