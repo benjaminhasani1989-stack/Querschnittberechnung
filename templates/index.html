@@ -18,7 +18,6 @@
     h1 { font-size: 20px; font-weight: 700; margin: 0 0 12px 0; }
     h2 { font-size: 15px; font-weight: 700; margin: 24px 0 8px 0; color: #1f4e78; }
 
-    /* Garantiert zweispaltiges Layout nebeneinander */
     .main-grid {
       display: grid;
       grid-template-columns: 1.35fr 1fr;
@@ -41,7 +40,6 @@
       vertical-align: middle;
     }
 
-    /* Excel-Farben */
     .lbl-purple { color: #7030a0; font-weight: 700; text-align: right; background-color: #fcfaff; width: 28%; }
     .lbl-blue { color: #1f4e78; font-weight: 600; text-align: right; background-color: #f8fafc; }
     .unit-cell { text-align: center; color: #555; font-size: 12px; width: 11%; }
@@ -94,7 +92,6 @@
       font-weight: 600;
     }
 
-    /* Kabelliste horizontal scrollbar wie in Excel */
     .kliste-wrap {
       overflow-x: auto;
       background: #fff;
@@ -140,7 +137,11 @@
   {% endmacro %}
 
   {% macro show(x) %}
-    {% if x is mapping and x.fehler %}{{ x.fehler }}{% elif x is number %}{{ ('%.6g'|format(x)).replace('.',',') }}{% else %}{{ x }}{% endif %}
+    {% if x is mapping and x.fehler %}{{ x.fehler }}{% elif x is number %}{{ ('%.2f'|format(x)).replace('.',',') }}{% else %}{{ x }}{% endif %}
+  {% endmacro %}
+
+  {% macro show_pct(x) %}
+    {% if x is mapping and x.fehler %}{{ x.fehler }}{% elif x is number %}{{ ('%.2f'|format(x * 100)).replace('.',',') }} %{% else %}{{ x }}{% endif %}
   {% endmacro %}
 
   <form id="calc-form" method="post">
@@ -166,9 +167,9 @@
               <td style="width: 18%;">{{ num('du_max') }}</td>
               <td class="hint-red">
                 <u>Vorschlag Staffelung Spannungsfall:</u><br>
-                0,01 (1,0%) ΔU Vorzähler Übergabe - GHV-AV<br>
-                0,025 (2,5%) ΔU Nachzähler - GHV - Uv<br>
-                0,005 (0,5%) ΔU Uv - letztes Betriebsgerät
+                1,00 % ΔU Vorzähler Übergabe - GHV-AV<br>
+                2,50 % ΔU Nachzähler - GHV - Uv<br>
+                0,50 % ΔU Uv - letztes Betriebsgerät
               </td>
             </tr>
             <tr>
@@ -251,11 +252,10 @@
               <td class="hint-red">
                 <u>übliche Werte:</u><br>
                 0,02 Ω ab Übergabe US-Trafoausgang<br>
-                0,5 Ω Kabelanschluss Bez. 1, 4 - 9<br>
-                0,6 Ω Kabelanschluss Bez. 2, 3, 10 - 23
+                0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>
+                0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23
               </td>
             </tr>
-            <!-- Excel-Buttons -->
             <tr>
               <td colspan="2" style="padding:4px;">
                 <button type="submit" name="action" value="add" class="excel-btn primary">in Kabelliste übernehmen</button>
@@ -290,7 +290,7 @@
             <tr>
               <td>{{ sel('du_basis') }}</td>
               <td class="lbl-blue center">IST ΔU:</td>
-              <td class="val-blue num" id="r_du">{{ show(r.du) if r else '-' }}</td>
+              <td class="val-blue num" id="r_du">{{ show_pct(r.du) if r else '-' }}</td>
               <td class="center {{ 'ok' if r and r.du_status=='OK' else 'nok' }}" id="r_du_status">{{ r.du_status if r else '-' }}</td>
             </tr>
 
@@ -327,7 +327,7 @@
             <tr>
               <td class="lbl-blue">Kabelauslastung INKL. Reduktion:</td>
               <td class="unit-cell">[%] / [°C]</td>
-              <td class="val-blue num" id="r_utilization">{{ show(r.utilization) if r else '-' }}</td>
+              <td class="val-blue num" id="r_utilization">{{ show_pct(r.utilization) if r else '-' }}</td>
               <td class="val-blue num" id="r_t_cond_status">{{ (show(r.t_cond_status) ~ ' °C') if r else '-' }}</td>
             </tr>
 
@@ -355,7 +355,7 @@
             </tr>
             <tr class="center bold num">
               <td id="r_nr_ib">{{ show(r.i_b) if r else '-' }}</td>
-              <td id="r_nr_in">{{ v['i_n'] }}</td>
+              <td id="r_nr_in">{{ ('%.2f'|format(v['i_n']|float)).replace('.',',') }}</td>
               <td id="r_nr_iz">{{ show(r.i_z) if r else '-' }}</td>
             </tr>
             <tr class="center">
@@ -438,10 +438,10 @@
             <td class="num">{{ show(row.faktoren_summe) }}</td>
             <td class="val-yellow num">{{ show(row.iz) }}</td>
             <td class="val-yellow num">{{ show(row.ib) }}</td>
-            <td class="num">{{ show(row.auslastung) }}</td>
-            <td class="num">{{ show(row.du_max) }}</td>
+            <td class="num">{{ show_pct(row.auslastung) }}</td>
+            <td class="num">{{ show_pct(row.du_max) }}</td>
             <td class="num">{{ show(row.du_volt) }}</td>
-            <td class="num">{{ show(row.du_ist) }}</td>
+            <td class="num">{{ show_pct(row.du_ist) }}</td>
             <td class="{{ 'ok' if row.du_status=='OK' else 'nok' }}">{{ row.du_status }}</td>
             <td class="num">{{ show(row.reserve_laenge) }}</td>
             <td class="{{ 'ok' if row.ausloeseregel=='OK' else 'nok' }}">{{ row.ausloeseregel }}</td>
@@ -472,7 +472,14 @@
   function fmt(x) {
     if (x === null || x === undefined) return '-';
     if (typeof x === 'object' && x.fehler) return x.fehler;
-    if (typeof x === 'number') return Number(x.toPrecision(6)).toString().replace('.', ',');
+    if (typeof x === 'number') return x.toFixed(2).replace('.', ',');
+    return String(x);
+  }
+
+  function fmtPct(x) {
+    if (x === null || x === undefined) return '-';
+    if (typeof x === 'object' && x.fehler) return x.fehler;
+    if (typeof x === 'number') return (x * 100).toFixed(2).replace('.', ',') + ' %';
     return String(x);
   }
 
@@ -510,7 +517,7 @@
       setStatus(document.getElementById('r_schalt_h3'), r.schaltregel.H3);
       setStatus(document.getElementById('r_schalt_j3'), typeof r.schaltregel.H3 === 'string' ? r.schaltregel.H3 : '');
 
-      document.getElementById('r_du').textContent = fmt(r.du);
+      document.getElementById('r_du').textContent = fmtPct(r.du);
       setStatus(document.getElementById('r_du_status'), r.du_status);
 
       document.getElementById('r_z_g').textContent = fmt(r.z_g);
@@ -519,15 +526,16 @@
       document.getElementById('r_i_r').textContent = fmt(r.i_r);
       document.getElementById('r_i_z').textContent = fmt(r.i_z);
       document.getElementById('r_reserve_length').textContent = fmt(r.reserve_length);
-      document.getElementById('r_utilization').textContent = fmt(r.utilization);
+      document.getElementById('r_utilization').textContent = fmtPct(r.utilization);
       document.getElementById('r_t_cond_status').textContent = fmt(r.t_cond_status) + ' °C';
 
       document.getElementById('r_f1').textContent = fmt(r.f1);
       document.getElementById('r_f3').textContent = fmt(r.f3);
       document.getElementById('r_f4').textContent = fmt(r.f4);
 
+      const inNum = parseFloat(String(payload.i_n || '0').replace(',', '.'));
       document.getElementById('r_nr_ib').textContent = fmt(r.i_b);
-      document.getElementById('r_nr_in').textContent = payload.i_n || '';
+      document.getElementById('r_nr_in').textContent = isNaN(inNum) ? (payload.i_n || '') : inNum.toFixed(2).replace('.', ',');
       document.getElementById('r_nr_iz').textContent = fmt(r.i_z);
       setStatus(document.getElementById('r_nennstromregel'), r.nennstromregel);
 
