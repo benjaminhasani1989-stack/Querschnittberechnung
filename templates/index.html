@@ -142,7 +142,11 @@
 <body>
 <div class="page-wrapper">
 
-  <h1>Kabelberechnung</h1>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+    <h1 style="margin:0;">Kabelberechnung</h1>
+    <a href="/logout" style="padding:5px 12px; background:#e9edf4; border:1px solid #8c8c8c; border-radius:3px; color:#212529; text-decoration:none; font-weight:700; font-size:12px;">Abmelden</a>
+  </div>
+
 
   <div id="error-box" class="alert-error" style="{{ '' if error else 'display:none;' }}">{{ error or '' }}</div>
 
