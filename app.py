@@ -1,16 +1,20 @@
 """Flask-Webanwendung Kabelberechnung (Berechnungskern 1:1 aus Excel portiert)."""
 from __future__ import annotations
 
+import io
 import logging
 import os
 from dataclasses import fields
+from datetime import datetime
 from typing import Any
 
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, jsonify, render_template, request, send_file, session
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 from querschnitt.services.calc_engine import CalcInput, evaluate, load_tables
 from querschnitt.services.excel_compat import XlError
-from querschnitt.services.kabelliste import uebernahme, zuruecksetzen
+from querschnitt.services.kabelliste import COLUMNS, MUSTER, uebernahme, zuruecksetzen
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("querschnitt")
@@ -132,6 +136,120 @@ def api_berechnung():
     except ValueError as e:
         return jsonify(fehler=str(e)), 400
     return jsonify(eingabe=inp.__dict__, ergebnis=to_json(evaluate(inp, TABLES)))
+
+
+@app.get("/export/excel")
+def export_excel():
+    """Exportiert die aktuelle Kabelliste als formatierte .xlsx-Datei."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Kabelliste"
+
+    headers = [
+        ("kennzeichnung", "Kabelkennzeichnung"),
+        ("motor", "Motorzuleitung"),
+        ("material", "CU- oder AL-Leiter"),
+        ("n_par", "n Parallelleiter"),
+        ("querschnitt", "Querschnitt Außenleiter [mm²]"),
+        ("schutzleiter", "Querschnitt Schutzleiter"),
+        ("laenge", "Leitungslänge [m]"),
+        ("nennstrom", "Nennstrom In [A]"),
+        ("schutzorgan", "Überstromschutzeinrichtung"),
+        ("verlegeart", "Referenzverlegeart"),
+        ("t_umgebung", "Umgebungstemp. [°C]"),
+        ("faktoren_summe", "Summe Reduktionsfaktoren"),
+        ("iz", "Iz GESAMT [A]"),
+        ("ib", "Betriebsstrom IB [A]"),
+        ("auslastung", "Kabelauslastung [%]"),
+        ("du_max", "max. zul. ΔU [%]"),
+        ("du_volt", "IST ΔU [V]"),
+        ("du_ist", "IST ΔU [%]"),
+        ("du_status", "ΔU Status"),
+        ("reserve_laenge", "Reserve Leitungslänge [m]"),
+        ("ausloeseregel", "Auslöseregel Überlast"),
+        ("abschaltzeit", "Vorgabe Abschaltzeit [s]"),
+        ("abschaltstrom", "notw. Abschaltstrom Ia [A]"),
+        ("ik1", "Kurzschlussstrom Ik1p [A]"),
+        ("z_vor", "Netzvorimpedanz Zv [Ω]"),
+        ("z_schleife", "Schleifenimpedanz Zg [Ω]"),
+        ("schaltregel", "Schaltstromregel"),
+        ("u_n", "Nennspannung Un [V]"),
+        ("s_n", "Scheinleistung Sn [kVA]"),
+        ("p_zu", "zugeführte Leistung Pzu [kW]"),
+    ]
+
+    yellow_keys = {"n_par", "querschnitt", "laenge", "nennstrom", "schutzorgan", "iz", "ib", "s_n"}
+    pct_keys = {"auslastung", "du_max", "du_ist"}
+
+    thin = Side(border_style="thin", color="8C8C8C")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    fill_title = PatternFill("solid", fgColor="1F4E78")
+    fill_header = PatternFill("solid", fgColor="D9E1F2")
+    fill_yellow = PatternFill("solid", fgColor="FFF2CC")
+
+    # Titelzeile
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(headers))
+    title_cell = ws.cell(row=1, column=1, value="KABELLISTE HAUPTLEITUNGSSYSTEM")
+    title_cell.font = Font(bold=True, size=13, color="FFFFFF")
+    title_cell.fill = fill_title
+    title_cell.alignment = Alignment(horizontal="left", vertical="center")
+    ws.row_dimensions[1].height = 24
+
+    # Spaltenköpfe (Zeile 2)
+    ws.row_dimensions[2].height = 32
+    for col_idx, (key, title) in enumerate(headers, start=1):
+        cell = ws.cell(row=2, column=col_idx, value=title)
+        cell.font = Font(bold=True, size=10)
+        cell.fill = fill_yellow if key in yellow_keys else fill_header
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = border
+
+    # Datenzeilen ab Zeile 3
+    for row_idx, row in enumerate(get_kliste(), start=3):
+        if row.get("kennzeichnung") == MUSTER:
+            cell = ws.cell(row=row_idx, column=1, value=MUSTER)
+            cell.font = Font(italic=True, color="666666")
+            continue
+
+        for col_idx, (key, _) in enumerate(headers, start=1):
+            val = row.get(key)
+            if isinstance(val, dict) and "fehler" in val:
+                val = val["fehler"]
+
+            cell = ws.cell(row=row_idx, column=col_idx, value=val)
+            cell.border = border
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+
+            if key in yellow_keys:
+                cell.fill = fill_yellow
+                cell.font = Font(bold=True)
+
+            if isinstance(val, (int, float)):
+                if key in pct_keys:
+                    cell.number_format = "0.00%"
+                else:
+                    cell.number_format = "0.00"
+
+            if val == "OK":
+                cell.font = Font(bold=True, color="198754")
+            elif val == "NOT OK":
+                cell.font = Font(bold=True, color="DC3545")
+
+    # Spaltenbreiten automatisch anpassen
+    for col_idx, (_, title) in enumerate(headers, start=1):
+        col_letter = ws.cell(row=2, column=col_idx).column_letter
+        ws.column_dimensions[col_letter].width = max(len(title) + 3, 13)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    filename = f"Kabelliste_{datetime.now().strftime('%Y-%m-%d_%H%M')}.xlsx"
+    return send_file(
+        buf,
+        as_attachment=True,
+        download_name=filename,
+            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
 
 
 @app.get("/healthz")
