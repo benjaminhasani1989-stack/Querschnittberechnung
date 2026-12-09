@@ -24,7 +24,7 @@
       gap: 16px;
       align-items: start;
     }
-    @media (max-width: 1100px) {
+    @media (max-width: 1050px) {
       .main-grid { grid-template-columns: 1fr; }
     }
 
@@ -69,8 +69,9 @@
     .flex-2 { display: flex; gap: 6px; }
     .flex-2 > * { flex: 1; }
 
+    .btn-row { display: flex; gap: 6px; }
     .excel-btn {
-      width: 100%;
+      flex: 1;
       padding: 7px 10px;
       background-color: #e9edf4;
       border: 1px solid #8c8c8c;
@@ -80,6 +81,8 @@
       border-radius: 3px;
     }
     .excel-btn:hover { background-color: #d9e1f2; }
+    .excel-btn.calc { background-color: #0d6efd; color: #fff; border-color: #0a58ca; }
+    .excel-btn.calc:hover { background-color: #0b5ed7; }
     .excel-btn.primary { color: #0d6efd; }
 
     .export-bar {
@@ -276,10 +279,23 @@
               </td>
             </tr>
             <tr>
-              <td colspan="2" style="padding:4px;">
-                <button type="submit" name="action" value="add" class="excel-btn primary">in Kabelliste übernehmen</button>
+              <td colspan="4" style="padding:5px;">
+                <div class="btn-row">
+                  <button type="submit" name="action" value="calc" class="excel-btn calc">Berechnen</button>
+            <tr>
+              <td colspan="4" style="padding:5px;">
+                <div class="btn-row">
+                  <button type="submit" name="action" value="calc" class="excel-btn calc">Berechnen</button>
+                  <button type="submit" name="action" value="add" class="excel-btn primary">in Kabelliste übernehmen</button>
+                  <button type="submit" name="action" value="reset" class="excel-btn">Kabelliste rückstellen</button>
+                </div>
               </td>
-                <!-- RECHTE SPALTE: ERGEBNISSE -->
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- RECHTE SPALTE: ERGEBNISSE -->
       <div>
         <table class="excel-table">
           <tbody>
@@ -472,6 +488,12 @@
           {% endif %}
         </tr>
         {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
 <script>
 (function() {
   const form = document.getElementById('calc-form');
@@ -567,5 +589,3 @@
 </script>
 </body>
 </html>
-
-
