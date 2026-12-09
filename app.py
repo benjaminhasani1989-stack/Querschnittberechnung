@@ -53,14 +53,17 @@ def options() -> dict[str, list[tuple[int, str]]]:
 
 
 def parse_input(data: dict[str, Any]) -> CalcInput:
-    """Wandelt Formular/JSON in CalcInput (Dezimalkomma erlaubt)."""
+    """Wandelt Formular/JSON in CalcInput (Dezimalkomma und Prozent-Eingabe erlaubt)."""
     kw: dict[str, Any] = {}
     for f in fields(CalcInput):
         if f.name not in data or data[f.name] in ("", None):
             continue
-        raw = str(data[f.name]).strip().replace(",", ".")
+        raw = str(data[f.name]).strip().replace("%", "").replace(",", ".")
         try:
-            kw[f.name] = int(float(raw)) if f.name in INT_FIELDS else float(raw)
+            val = int(float(raw)) if f.name in INT_FIELDS else float(raw)
+            if f.name == "du_max" and val >= 0.2:
+                val = val / 100.0
+            kw[f.name] = val
         except ValueError:
             raise ValueError(f"Ungültiger Wert für '{f.name}': {data[f.name]!r}") from None
     return CalcInput(**kw)
@@ -82,13 +85,18 @@ def get_kliste() -> list[dict[str, Any]]:
     return session["kabelliste"]
 
 
+def _format_v(inp: CalcInput, kabel_bez: str) -> dict[str, Any]:
+    v = dict(inp.__dict__)
+    v["kabel_bez"] = kabel_bez
+    v["du_max"] = f"{inp.du_max * 100:.2f}".replace(".", ",")
+    return v
+
+
 @app.get("/")
 def index():
     inp = CalcInput()
-    v = dict(inp.__dict__)
-    v["kabel_bez"] = "Trafo->ZV"
     res = to_json(evaluate(inp, TABLES))
-    return render_template("index.html", opts=options(), v=v, r=res, kliste=get_kliste(), error=None)
+    return render_template("index.html", opts=options(), v=_format_v(inp, "Trafo->ZV"), r=res, kliste=get_kliste(), error=None)
 
 
 @app.post("/")
@@ -102,9 +110,6 @@ def rechnen():
 
     try:
         inp = parse_input(request.form)
-        v = dict(inp.__dict__)
-        v["kabel_bez"] = kabel_bez
-
         if action == "add":
             aktuelle_liste = get_kliste()
             neue_liste = uebernahme(aktuelle_liste, kabel_bez, inp)
@@ -112,11 +117,9 @@ def rechnen():
             session.modified = True
 
         res = to_json(evaluate(inp, TABLES))
-        return render_template("index.html", opts=options(), v=v, r=res, kliste=get_kliste(), error=None)
+        return render_template("index.html", opts=options(), v=_format_v(inp, kabel_bez), r=res, kliste=get_kliste(), error=None)
     except ValueError as e:
-        v = dict(CalcInput().__dict__)
-        v["kabel_bez"] = kabel_bez
-        return render_template("index.html", opts=options(), v=v, r=None, kliste=get_kliste(), error=str(e)), 400
+        return render_template("index.html", opts=options(), v=_format_v(CalcInput(), kabel_bez), r=None, kliste=get_kliste(), error=str(e)), 400
 
 
 @app.post("/api/berechnung")
