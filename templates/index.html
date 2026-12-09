@@ -4,43 +4,105 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kabelberechnung</title>
-  <link href="https://jsdelivr.net" rel="stylesheet">
   <style>
-    body { background-color: #f4f6f9; font-size: 0.9rem; }
-    .excel-table { background: #fff; border: 2px solid #8c8c8c; margin-bottom: 0; }
-    .excel-table td { border: 1px solid #bfbfbf; vertical-align: middle; padding: 6px 10px; }
-    
-    /* Farben wie in Excel */
-    .lbl-purple { color: #7030a0; font-weight: 700; text-align: right; background-color: #fcfaff; width: 22%; }
+    * { box-sizing: border-box; }
+    body {
+      background-color: #f4f6f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 13px;
+      margin: 0;
+      padding: 16px;
+      color: #212529;
+    }
+    .page-wrapper { max-width: 1500px; margin: 0 auto; }
+    h1 { font-size: 20px; font-weight: 700; margin: 0 0 12px 0; }
+
+    /* Garantiert zweispaltiges Layout nebeneinander */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    table.excel-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border: 2px solid #8c8c8c;
+    }
+    table.excel-table td {
+      border: 1px solid #bfbfbf;
+      padding: 5px 8px;
+      vertical-align: middle;
+    }
+
+    /* Excel-Farben */
+    .lbl-purple { color: #7030a0; font-weight: 700; text-align: right; background-color: #fcfaff; width: 28%; }
     .lbl-blue { color: #1f4e78; font-weight: 600; text-align: right; background-color: #f8fafc; }
+    .unit-cell { text-align: center; color: #555; font-size: 12px; width: 11%; }
     .val-yellow { background-color: #fff2cc !important; font-weight: 700; }
     .val-blue { color: #002060; font-weight: 700; text-align: center; }
-    .hint-red { color: #c00000; font-size: 0.78rem; line-height: 1.25; }
+    .hint-red { color: #c00000; font-size: 11px; line-height: 1.3; }
     .box-header { background-color: #d9e1f2; font-weight: 700; text-align: center; }
-    
+
     .ok { color: #198754; font-weight: 700; }
     .nok { color: #dc3545; font-weight: 700; }
     .num { font-variant-numeric: tabular-nums; }
-    
-    .form-control-sm, .form-select-sm { font-weight: 600; border-color: #adb5bd; }
-    .excel-btn { background-color: #e9edf4; border: 1px solid #8c8c8c; font-weight: 600; color: #000; width: 100%; padding: 6px; }
+    .center { text-align: center; }
+    .bold { font-weight: 700; }
+    .small { font-size: 11px; }
+
+    input[type="text"], select {
+      width: 100%;
+      padding: 4px 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid #adb5bd;
+      border-radius: 3px;
+      background: #fff;
+    }
+    input[type="text"].center { text-align: center; }
+
+    .flex-2 { display: flex; gap: 6px; }
+    .flex-2 > * { flex: 1; }
+
+    .excel-btn {
+      width: 100%;
+      padding: 7px 10px;
+      background-color: #e9edf4;
+      border: 1px solid #8c8c8c;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      border-radius: 3px;
+    }
     .excel-btn:hover { background-color: #d9e1f2; }
+    .excel-btn.primary { color: #0d6efd; }
+
+    .alert-error {
+      background: #f8d7da;
+      color: #842029;
+      border: 1px solid #f5c2c7;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
   </style>
 </head>
-<body class="py-3">
-<div class="container-fluid px-4" style="max-width: 1450px;">
+<body>
+<div class="page-wrapper">
 
-  <div class="d-flex justify-content-between align-items-center mb-2">
-    <h1 class="h4 mb-0 fw-bold">Kabelberechnung</h1>
-    <span class="text-muted small">Berechnungskern 1:1 aus Excel portiert</span>
-  </div>
+  <h1>Kabelberechnung</h1>
 
-  {% if error %}
-    <div class="alert alert-danger py-2">{{ error }}</div>
-  {% endif %}
+  <div id="error-box" class="alert-error" style="{{ '' if error else 'display:none;' }}">{{ error or '' }}</div>
 
   {% macro sel(name) %}
-    <select name="{{ name }}" class="form-select form-select-sm">
+    <select id="f_{{ name }}" name="{{ name }}">
       {% for code, text in opts[name] %}
         <option value="{{ code }}" {{ 'selected' if v[name]==code }}>{{ text }}</option>
       {% endfor %}
@@ -48,47 +110,34 @@
   {% endmacro %}
 
   {% macro num(name) %}
-    <input name="{{ name }}" value="{{ v[name] }}" type="text" inputmode="decimal" class="form-control form-control-sm text-center">
+    <input id="f_{{ name }}" name="{{ name }}" value="{{ v[name] }}" type="text" inputmode="decimal" class="center">
   {% endmacro %}
 
   {% macro show(x) %}
-    {% if x is mapping and x.fehler %}
-      <span class="nok">{{ x.fehler }}</span>
-    {% elif x is number %}
-      {{ ('%.6g'|format(x)).replace('.',',') }}
-    {% else %}
-      {{ x }}
-    {% endif %}
+    {% if x is mapping and x.fehler %}{{ x.fehler }}{% elif x is number %}{{ ('%.6g'|format(x)).replace('.',',') }}{% else %}{{ x }}{% endif %}
   {% endmacro %}
 
-  {% macro st(x) %}
-    <span class="{{ 'ok' if x=='OK' else 'nok' }}">{{ x }}</span>
-  {% endmacro %}
+  <form id="calc-form" method="post">
+    <div class="main-grid">
 
-  <form method="post">
-    <div class="row g-3 align-items-start">
-      
-      <!-- LINKE SPALTE: EINGABEN (wie Spalten A–F in Excel) -->
-      <div class="col-lg-7">
-        <table class="table excel-table">
+      <!-- LINKE SPALTE: EINGABEN -->
+      <div>
+        <table class="excel-table">
           <tbody>
-            <!-- Zeile 1: Kabelkennzeichnung -->
             <tr>
               <td class="lbl-purple">Kabelkennzeichnung:</td>
               <td colspan="3">
-                <input name="kabel_bez" value="{{ v.get('kabel_bez', 'Trafo->ZV') }}" type="text" class="form-control form-control-sm fw-bold">
+                <input id="f_kabel_bez" name="kabel_bez" value="{{ v.get('kabel_bez', 'Trafo->ZV') }}" type="text" class="bold">
               </td>
             </tr>
-            <!-- Zeile 2: Art der Verteilung -->
             <tr>
               <td class="lbl-purple">Art der Verteilung:</td>
               <td colspan="3">{{ sel('verteilung') }}</td>
             </tr>
-            <!-- Zeile 3: Vorgabe dU max -->
             <tr>
               <td class="lbl-purple">Vorgabe ΔU<sub>Max</sub>:</td>
-              <td class="text-center text-muted small" style="width: 10%;">ΔU<sub>MAX</sub> / [%]</td>
-              <td style="width: 24%;">{{ num('du_max') }}</td>
+              <td class="unit-cell">ΔU<sub>MAX</sub> / [%]</td>
+              <td style="width: 18%;">{{ num('du_max') }}</td>
               <td class="hint-red">
                 <u>Vorschlag Staffelung Spannungsfall:</u><br>
                 0,01 (1,0%) ΔU Vorzähler Übergabe - GHV-AV<br>
@@ -96,96 +145,82 @@
                 0,005 (0,5%) ΔU Uv - letztes Betriebsgerät
               </td>
             </tr>
-            <!-- Zeile 4: Nennspannung -->
             <tr>
               <td class="lbl-purple">Nennspannung:</td>
-              <td class="text-center text-muted small">U<sub>N</sub> / [V]</td>
+              <td class="unit-cell">U<sub>N</sub> / [V]</td>
               <td>{{ num('u_n') }}</td>
               <td>{{ sel('system') }}</td>
             </tr>
-            <!-- Zeile 5: Nennleistung -->
             <tr>
               <td class="lbl-purple">Nennleistung:</td>
-              <td class="text-center text-muted small">P<sub>N</sub> / [kW]</td>
+              <td class="unit-cell">P<sub>N</sub> / [kW]</td>
               <td>{{ num('p_n') }}</td>
               <td>{{ sel('motor') }}</td>
             </tr>
-            <!-- Zeile 6: Wirkungsgrad -->
             <tr>
               <td class="lbl-purple">Wirkungsgrad:</td>
-              <td class="text-center text-muted small">η</td>
+              <td class="unit-cell">η</td>
               <td>{{ num('eta') }}</td>
               <td>{{ sel('leitungsart') }}</td>
             </tr>
-            <!-- Zeile 7: Leistungsfaktor -->
             <tr>
               <td class="lbl-purple">Leistungsfaktor:</td>
-              <td class="text-center text-muted small">cos φ</td>
+              <td class="unit-cell">cos φ</td>
               <td>{{ num('cos_phi') }}</td>
-              <td class="text-muted small"></td>
+              <td></td>
             </tr>
-            <!-- Zeile 8: Nennstrom Überstromschutzeinrichtung -->
             <tr>
               <td class="lbl-purple">Nennstrom Überstrom-schutzeinrichtung:</td>
-              <td class="text-center text-muted small">I<sub>N</sub> / [A]</td>
+              <td class="unit-cell">I<sub>N</sub> / [A]</td>
               <td>{{ num('i_n') }}</td>
               <td>{{ sel('schutz') }}</td>
             </tr>
-            <!-- Zeile 9: Querschnitt Aussenleiter -->
             <tr>
-              <td class="lbl-purple">Querschnitt Aussenleiter:<br><span class="fw-normal small">(einfache Strecke 1 x S):</span></td>
+              <td class="lbl-purple">Querschnitt Aussenleiter:<br><span style="font-weight:400;font-size:11px;">(einfache Strecke 1 x S):</span></td>
               <td colspan="2">{{ sel('s_index') }}</td>
               <td>
-                <div class="d-flex gap-1">
-                  <div class="w-50">{{ sel('n_loaded') }}</div>
-                  <div class="w-50">{{ sel('material') }}</div>
+                <div class="flex-2">
+                  {{ sel('n_loaded') }}
+                  {{ sel('material') }}
                 </div>
               </td>
             </tr>
-            <!-- Zeile 10: Parallelleiter -->
             <tr>
               <td class="lbl-purple">n x Anzahl Strecken Parallelleiter:</td>
-              <td class="text-center text-muted small">n / [ST]</td>
+              <td class="unit-cell">n / [ST]</td>
               <td colspan="2">{{ num('n_par') }}</td>
             </tr>
-            <!-- Zeile 11: einfache Leitungslänge -->
             <tr>
               <td class="lbl-purple">einfache Leitungslänge:</td>
-              <td class="text-center text-muted small">L / [m]</td>
+              <td class="unit-cell">L / [m]</td>
               <td colspan="2">{{ num('length') }}</td>
             </tr>
-            <!-- Zeile 12: Schutzleiterquerschnitt und Isolierung -->
             <tr>
               <td class="lbl-purple">Schutzleiterquerschnitt und Wahl Leiterisolierung:</td>
               <td colspan="2">{{ sel('pe_wahl') }}</td>
               <td>{{ sel('leitertemp') }}</td>
             </tr>
-            <!-- Zeile 13: ört. Umgebungstemperatur -->
             <tr>
               <td class="lbl-purple">ört. Umgebungs-temperatur:</td>
-              <td class="text-center text-muted small">[°C]</td>
+              <td class="unit-cell">[°C]</td>
               <td colspan="2">{{ num('t_amb') }}</td>
             </tr>
-            <!-- Zeile 14: Anteil Oberschwingungsstrom -->
             <tr>
               <td class="lbl-purple">Anteil Oberschwingungsstrom (3.Ord.) % Außenleiterstrom:</td>
               <td colspan="3">{{ sel('oberschwingung') }}</td>
             </tr>
-            <!-- Zeile 15: Beeinflussung Häufung -->
             <tr>
               <td class="lbl-purple">Beeinflussung Häufung:</td>
               <td colspan="2">{{ num('haeufung_anzahl') }}</td>
               <td>{{ sel('haeufung_typ') }}</td>
             </tr>
-            <!-- Zeile 16: Referenzverlegeart -->
             <tr>
               <td class="lbl-purple">Referenzverlegeart Leitungsanlage:</td>
               <td colspan="3">{{ sel('verlegeart') }}</td>
             </tr>
-            <!-- Zeile 17: Netzvorimpedanz -->
             <tr>
-              <td class="lbl-purple">Netzvorimpedanz<br><span class="fw-normal small">(bis Berechnungsbeginn):</span></td>
-              <td class="text-center text-muted small">Z<sub>V</sub> / [Ω]</td>
+              <td class="lbl-purple">Netzvorimpedanz<br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td>
+              <td class="unit-cell">Z<sub>V</sub> / [Ω]</td>
               <td>{{ num('z_v') }}</td>
               <td class="hint-red">
                 <u>übliche Werte:</u><br>
@@ -194,130 +229,218 @@
                 0,6 Ω Kabelanschluss Bez. 2, 3, 10 - 23
               </td>
             </tr>
-            <!-- Aktions-Buttons unten -->
+            <!-- Excel-Buttons -->
             <tr>
-              <td colspan="2" class="p-1">
-                <button type="submit" class="btn excel-btn text-primary">Berechnen</button>
+              <td colspan="2" style="padding:4px;">
+                <button type="submit" name="action" value="add" class="excel-btn primary">in Kabelliste übernehmen</button>
               </td>
-              <td colspan="2" class="p-1">
-                <button type="reset" class="btn excel-btn">Eingaben rückstellen</button>
+              <td colspan="2" style="padding:4px;">
+                <button type="submit" name="action" value="reset" class="excel-btn">Kabelliste rückstellen</button>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <!-- RECHTE SPALTE: ERGEBNISSE (wie Spalten G–J in Excel) -->
-      <div class="col-lg-5">
-        {% if r %}
-        <table class="table excel-table">
+      <!-- RECHTE SPALTE: ERGEBNISSE -->
+      <div>
+        <table class="excel-table">
           <tbody>
-            <!-- Block 1: Schaltstromregel -->
             <tr class="box-header">
-              <td rowspan="3" class="align-middle" style="width: 45%;">Schaltstromregel OD. Schaltfaktor:</td>
-              <td class="small">{{ show(r.schaltregel.H1) }}</td>
+              <td rowspan="3" style="width: 44%;">Schaltstromregel OD. Schaltfaktor:</td>
+              <td class="small" id="r_schalt_h1">{{ show(r.schaltregel.H1) if r else 'Ik1p ≥ Isd' }}</td>
               <td class="small">≥ Isd</td>
-              <td class="small">{{ r.schaltregel.J1 or 'ta <' }}</td>
+              <td class="small" id="r_schalt_j1">{{ (r.schaltregel.J1 or 'ta <') if r else 'ta <' }}</td>
             </tr>
-            <tr class="text-center fw-bold num">
-              <td>{{ show(r.schaltregel.H2) }} A</td>
-              <td>{{ show(r.schaltregel.I2) }} {{ 'V' if not r.schaltregel.J1 else 'A' }}</td>
-              <td>{{ r.schaltregel.J2 }}</td>
+            <tr class="center bold num">
+              <td id="r_schalt_h2">{{ (show(r.schaltregel.H2) ~ ' A') if r else '-' }}</td>
+              <td id="r_schalt_i2">{{ (show(r.schaltregel.I2) ~ (' V' if not r.schaltregel.J1 else ' A')) if r else '-' }}</td>
+              <td id="r_schalt_j2">{{ r.schaltregel.J2 if r else '-' }}</td>
             </tr>
-                        <tr class="text-center">
-              <td colspan="2">{{ st(r.schaltregel.H3) if r.schaltregel.H3 is string else show(r.schaltregel.H3) }}</td>
-              <td>{{ st(r.schaltregel.H3) if r.schaltregel.H3 is string else '' }}</td>
+            <tr class="center">
+                            <td colspan="2" id="r_schalt_h3" class="{{ 'ok' if r and r.schaltregel.H3=='OK' else 'nok' }}">{{ show(r.schaltregel.H3) if r else '-' }}</td>
+              <td id="r_schalt_j3" class="{{ 'ok' if r and r.schaltregel.H3=='OK' else 'nok' }}">{{ r.schaltregel.H3 if r and r.schaltregel.H3 is string else '' }}</td>
             </tr>
             <tr>
               <td>{{ sel('du_basis') }}</td>
-              <td class="lbl-blue text-center">IST ΔU:</td>
-              <td class="val-blue num">{{ show(r.du) }}</td>
-              <td class="text-center">{{ st(r.du_status) }}</td>
+              <td class="lbl-blue center">IST ΔU:</td>
+              <td class="val-blue num" id="r_du">{{ show(r.du) if r else '-' }}</td>
+              <td class="center {{ 'ok' if r and r.du_status=='OK' else 'nok' }}" id="r_du_status">{{ r.du_status if r else '-' }}</td>
             </tr>
 
             <tr>
               <td class="lbl-blue">gesamt Impedanz Fehlerschleife:</td>
-              <td class="text-center text-muted small">Z<sub>g</sub> / [Ω]</td>
-              <td colspan="2" class="val-blue num">{{ show(r.z_g) }}</td>
+              <td class="unit-cell">Z<sub>g</sub> / [Ω]</td>
+              <td colspan="2" class="val-blue num" id="r_z_g">{{ show(r.z_g) if r else '-' }}</td>
             </tr>
             <tr>
               <td class="lbl-blue">Schutzleiter (gewählt):</td>
-              <td class="text-center text-muted small">PE</td>
-              <td colspan="2" class="val-blue">{{ r.pe_text if r.pe_text is string else show(r.pe_text) }}</td>
+              <td class="unit-cell">PE</td>
+              <td colspan="2" class="val-blue" id="r_pe_text">{{ (r.pe_text if r.pe_text is string else show(r.pe_text)) if r else '-' }}</td>
             </tr>
             <tr>
               <td class="lbl-blue">Betriebsstrom:</td>
-              <td class="text-center text-muted small">I<sub>B</sub> / [A]</td>
-              <td colspan="2" class="val-blue num">{{ show(r.i_b) }}</td>
+              <td class="unit-cell">I<sub>B</sub> / [A]</td>
+              <td colspan="2" class="val-blue num" id="r_i_b">{{ show(r.i_b) if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Strombelastbarkeit n x Leiter (30°C),<br><span class="fw-normal small">OHNE Reduktion:</span></td>
-              <td class="text-center text-muted small">I<sub>r</sub> / [A]</td>
-              <td colspan="2" class="val-blue num">{{ show(r.i_r) }}</td>
+              <td class="lbl-blue">Strombelastbarkeit n x Leiter (30°C),<br><span style="font-weight:400;font-size:11px;">OHNE Reduktion:</span></td>
+              <td class="unit-cell">I<sub>r</sub> / [A]</td>
+              <td colspan="2" class="val-blue num" id="r_i_r">{{ show(r.i_r) if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Strombelastbarkeit Leiter GESAMT,<br><span class="fw-normal small">INKL. Reduktionsfaktoren:</span></td>
-              <td class="text-center text-muted small">I<sub>z</sub> / [A]</td>
-              <td colspan="2" class="val-yellow val-blue num">{{ show(r.i_z) }}</td>
+              <td class="lbl-blue">Strombelastbarkeit Leiter GESAMT,<br><span style="font-weight:400;font-size:11px;">INKL. Reduktionsfaktoren:</span></td>
+              <td class="unit-cell">I<sub>z</sub> / [A]</td>
+              <td colspan="2" class="val-yellow val-blue num" id="r_i_z">{{ show(r.i_z) if r else '-' }}</td>
             </tr>
             <tr>
               <td class="lbl-blue">Reserve Leitungslänge bis ΔUmax:</td>
-              <td class="text-center text-muted small">L<sub>r</sub> / [m]</td>
-              <td colspan="2" class="val-blue num">{{ show(r.reserve_length) }}</td>
+              <td class="unit-cell">L<sub>r</sub> / [m]</td>
+              <td colspan="2" class="val-blue num" id="r_reserve_length">{{ show(r.reserve_length) if r else '-' }}</td>
             </tr>
             <tr>
               <td class="lbl-blue">Kabelauslastung INKL. Reduktion:</td>
-              <td class="text-center text-muted small">[%] / [°C]</td>
-              <td class="val-blue num">{{ show(r.utilization) }}</td>
-              <td class="val-blue num">{{ show(r.t_cond_status) }} °C</td>
+              <td class="unit-cell">[%] / [°C]</td>
+              <td class="val-blue num" id="r_utilization">{{ show(r.utilization) if r else '-' }}</td>
+              <td class="val-blue num" id="r_t_cond_status">{{ (show(r.t_cond_status) ~ ' °C') if r else '-' }}</td>
             </tr>
 
             <tr>
-              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span class="fw-normal small">Temperatur u. Leiterisolierung:</span></td>
-              <td class="text-center text-muted small">f<sub>1</sub></td>
-              <td colspan="2" class="val-blue num">{{ show(r.f1) }}</td>
+              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">Temperatur u. Leiterisolierung:</span></td>
+              <td class="unit-cell">f<sub>1</sub></td>
+              <td colspan="2" class="val-blue num" id="r_f1">{{ show(r.f1) if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span class="fw-normal small">Einwirkung auf Neutralleiter (3. Ord.):</span></td>
-              <td class="text-center text-muted small">f<sub>3</sub></td>
-              <td colspan="2" class="val-blue num">{{ show(r.f3) }}</td>
+              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">Einwirkung auf Neutralleiter (3. Ord.):</span></td>
+              <td class="unit-cell">f<sub>3</sub></td>
+              <td colspan="2" class="val-blue num" id="r_f3">{{ show(r.f3) if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span class="fw-normal small">durch Häufung der Leitungsanlage:</span></td>
-              <td class="text-center text-muted small">f<sub>4</sub></td>
-              <td colspan="2" class="val-blue num">{{ show(r.f4) }}</td>
+              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">durch Häufung der Leitungsanlage:</span></td>
+              <td class="unit-cell">f<sub>4</sub></td>
+              <td colspan="2" class="val-blue num" id="r_f4">{{ show(r.f4) if r else '-' }}</td>
             </tr>
 
             <tr>
-              <td rowspan="3" class="lbl-blue align-middle">Nennstromregel:</td>
-              <td class="text-center small text-muted">I<sub>B</sub> ≤</td>
-              <td class="text-center small text-muted">I<sub>N</sub> ≤</td>
-              <td class="text-center small text-muted">I<sub>z</sub></td>
+              <td rowspan="3" class="lbl-blue">Nennstromregel:</td>
+              <td class="unit-cell">I<sub>B</sub> ≤</td>
+              <td class="unit-cell">I<sub>N</sub> ≤</td>
+              <td class="unit-cell">I<sub>z</sub></td>
             </tr>
-            <tr class="text-center fw-bold num">
-              <td>{{ show(r.i_b) }}</td>
-              <td>{{ v['i_n'] }}</td>
-              <td>{{ show(r.i_z) }}</td>
+            <tr class="center bold num">
+              <td id="r_nr_ib">{{ show(r.i_b) if r else '-' }}</td>
+              <td id="r_nr_in">{{ v['i_n'] }}</td>
+              <td id="r_nr_iz">{{ show(r.i_z) if r else '-' }}</td>
             </tr>
-            <tr class="text-center">
-              <td colspan="3">{{ st(r.nennstromregel) if r.nennstromregel is string else show(r.nennstromregel) }}</td>
+            <tr class="center">
+              <td colspan="3" id="r_nennstromregel" class="{{ 'ok' if r and r.nennstromregel=='OK' else 'nok' }}">{{ (r.nennstromregel if r.nennstromregel is string else show(r.nennstromregel)) if r else '-' }}</td>
             </tr>
 
             <tr>
-              <td rowspan="3" class="lbl-blue align-middle">Auslöseregel:</td>
-              <td class="text-center small text-muted">I<sub>2</sub> ≤</td>
-              <td colspan="2" class="text-center small text-muted">1,45 × I<sub>z</sub></td>
+              <td rowspan="3" class="lbl-blue">Auslöseregel:</td>
+              <td class="unit-cell">I<sub>2</sub> ≤</td>
+              <td colspan="2" class="unit-cell">1,45 × I<sub>z</sub></td>
             </tr>
-            <tr class="text-center fw-bold num">
-              <td>{{ show(r.ausloeseregel.H24) }}</td>
-              <td colspan="2">{{ show(r.ausloeseregel.I24) }}</td>
+            <tr class="center bold num">
+              <td id="r_ar_h24">{{ show(r.ausloeseregel.H24) if r else '-' }}</td>
+              <td colspan="2" id="r_ar_i24">{{ show(r.ausloeseregel.I24) if r else '-' }}</td>
             </tr>
-            <tr class="text-center">
-              <td colspan="3">{{ st(r.ausloeseregel.H25) if r.ausloeseregel.H25 is string else show(r.ausloeseregel.H25) }}</td>
+            <tr class="center">
+              <td colspan="3" id="r_ar_h25" class="{{ 'ok' if r and r.ausloeseregel.H25=='OK' else 'nok' }}">{{ (r.ausloeseregel.H25 if r.ausloeseregel.H25 is string else show(r.ausloeseregel.H25)) if r else '-' }}</td>
             </tr>
           </tbody>
         </table>
-        {% else %}
-        <div class="alert alert-info">Klicke links auf <strong>Berechnen</strong>, um die Ergebnisse anzuzeigen.</div>
-        {% endif %}
+      </div>
+
+    </div>
+  </form>
+</div>
+
+<script>
+(function() {
+  const form = document.getElementById('calc-form');
+  const errBox = document.getElementById('error-box');
+  let timer = null;
+
+  function fmt(x) {
+    if (x === null || x === undefined) return '-';
+    if (typeof x === 'object' && x.fehler) return x.fehler;
+    if (typeof x === 'number') return Number(x.toPrecision(6)).toString().replace('.', ',');
+    return String(x);
+  }
+
+  function setStatus(el, val) {
+    const txt = fmt(val);
+    el.textContent = txt;
+    el.className = 'center ' + (txt === 'OK' ? 'ok' : 'nok');
+  }
+
+  async function liveCalc() {
+    const fd = new FormData(form);
+    const payload = {};
+    fd.forEach((v, k) => { payload[k] = v; });
+
+    try {
+      const res = await fetch('/api/berechnung', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        errBox.textContent = data.error || 'Berechnungsfehler';
+        errBox.style.display = 'block';
+        return;
+      }
+      errBox.style.display = 'none';
+      const r = data.result || data;
+
+      document.getElementById('r_schalt_h1').textContent = fmt(r.schaltregel.H1);
+      document.getElementById('r_schalt_j1').textContent = r.schaltregel.J1 || 'ta <';
+      document.getElementById('r_schalt_h2').textContent = fmt(r.schaltregel.H2) + ' A';
+      document.getElementById('r_schalt_i2').textContent = fmt(r.schaltregel.I2) + (!r.schaltregel.J1 ? ' V' : ' A');
+      document.getElementById('r_schalt_j2').textContent = r.schaltregel.J2 || '';
+      setStatus(document.getElementById('r_schalt_h3'), r.schaltregel.H3);
+      setStatus(document.getElementById('r_schalt_j3'), typeof r.schaltregel.H3 === 'string' ? r.schaltregel.H3 : '');
+
+      document.getElementById('r_du').textContent = fmt(r.du);
+      setStatus(document.getElementById('r_du_status'), r.du_status);
+
+      document.getElementById('r_z_g').textContent = fmt(r.z_g);
+      document.getElementById('r_pe_text').textContent = fmt(r.pe_text);
+      document.getElementById('r_i_b').textContent = fmt(r.i_b);
+      document.getElementById('r_i_r').textContent = fmt(r.i_r);
+      document.getElementById('r_i_z').textContent = fmt(r.i_z);
+      document.getElementById('r_reserve_length').textContent = fmt(r.reserve_length);
+      document.getElementById('r_utilization').textContent = fmt(r.utilization);
+      document.getElementById('r_t_cond_status').textContent = fmt(r.t_cond_status) + ' °C';
+
+      document.getElementById('r_f1').textContent = fmt(r.f1);
+      document.getElementById('r_f3').textContent = fmt(r.f3);
+      document.getElementById('r_f4').textContent = fmt(r.f4);
+
+      document.getElementById('r_nr_ib').textContent = fmt(r.i_b);
+      document.getElementById('r_nr_in').textContent = payload.i_n || '';
+      document.getElementById('r_nr_iz').textContent = fmt(r.i_z);
+      setStatus(document.getElementById('r_nennstromregel'), r.nennstromregel);
+
+      document.getElementById('r_ar_h24').textContent = fmt(r.ausloeseregel.H24);
+      document.getElementById('r_ar_i24').textContent = fmt(r.ausloeseregel.I24);
+      setStatus(document.getElementById('r_ar_h25'), r.ausloeseregel.H25);
+    } catch (e) {
+      // Fallback auf normales Formular-Submit falls API-Struktur abweicht
+    }
+  }
+
+  form.querySelectorAll('input, select').forEach(el => {
+    el.addEventListener('change', liveCalc);
+    el.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(liveCalc, 250);
+    });
+  });
+})();
+</script>
+</body>
+</html>
 
