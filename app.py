@@ -509,6 +509,9 @@ timer = setTimeout(liveCalc, 200);
 });
 })();
 
+"""
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -765,5 +768,5 @@ def export_excel():
 def healthz():
     return {"status": "ok"}
 
-    if name == "main":
-app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
