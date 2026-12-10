@@ -173,10 +173,6 @@ def api_berechnung():
         return jsonify(fehler=str(e)), 400
     return jsonify(eingabe=inp.__dict__, ergebnis=to_json(evaluate(inp, TABLES)))
 
-
-@app.get("/export/excel")
-@login_required
-
 @app.get("/export/excel")
 @login_required
 def export_excel():
