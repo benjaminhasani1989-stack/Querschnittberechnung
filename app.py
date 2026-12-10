@@ -147,19 +147,40 @@ def rechnen():
     if action == "reset":
         session["kabelliste"] = zuruecksetzen()
         session.modified = True
+    elif action.startswith("delete_"):
+        idx = int(action.split("_")[1])
+        liste = get_kliste()
+        if 0 <= idx < len(liste):
+            liste.pop(idx)
+            session["kabelliste"] = liste if liste else zuruecksetzen()
+            session.modified = True
+    elif action.startswith("load_"):
+        idx = int(action.split("_")[1])
+        liste = get_kliste()
+        if 0 <= idx < len(liste) and isinstance(liste[idx], dict) and "_raw_input" in liste[idx]:
+            saved = liste[idx]["_raw_input"]
+            inp = CalcInput(**{k: v for k, v in saved.items() if k in {f.name for f in fields(CalcInput)}})
+            bez = saved.get("kabel_bez", kabel_bez)
+            res = to_json(evaluate(inp, TABLES))
+            return render_template("index.html", opts=options(), v=_format_v(inp, bez), r=res, kliste=get_kliste(), error=None)
 
     try:
         inp = parse_input(request.form)
         if action == "add":
             aktuelle_liste = get_kliste()
-            neue_liste = uebernahme(aktuelle_liste, kabel_bez, inp)
-            session["kabelliste"] = to_json(neue_liste)
+            neue_liste = to_json(uebernahme(aktuelle_liste, kabel_bez, inp))
+            if neue_liste:
+                raw_copy = dict(inp.__dict__)
+                raw_copy["kabel_bez"] = kabel_bez
+                neue_liste[-1]["_raw_input"] = raw_copy
+            session["kabelliste"] = neue_liste
             session.modified = True
 
         res = to_json(evaluate(inp, TABLES))
         return render_template("index.html", opts=options(), v=_format_v(inp, kabel_bez), r=res, kliste=get_kliste(), error=None)
     except ValueError as e:
         return render_template("index.html", opts=options(), v=_format_v(CalcInput(), kabel_bez), r=None, kliste=get_kliste(), error=str(e)), 400
+
 
 
 @app.post("/api/berechnung")
@@ -247,6 +268,14 @@ def api_vorschlag():
         })
 
     if cur_sr.get("H3") != "OK" or (cur_sr.get("J2") and cur_sr.get("J3") not in (None, "", "OK")):
+            q_aktuell = TABLES["querschnitte"][base_inp.s_index - 1]
+    if base_inp.i_n <= 63 and q_aktuell > 25 and base_inp.n_par == 1:
+        diagnose.append({
+            "regel": f"Montage-Hinweis: Klemmbereich prüfen ({q_aktuell:g} mm² bei IN = {base_inp.i_n:g} A)",
+            "wo": "Links bei „Querschnitt“ und „Nennstrom IN“",
+            "loesung": "Kabel über 25 mm² passen oft nicht direkt in Standard-LS-Schalter ≤ 63 A (Reihenklemmen / Adapter vorsehen)."
+        })
+
         felder.update(["f_schutz", "f_s_index", "f_length", "f_z_v"])
         diagnose.append({
             "regel": "Schaltstromregel / Abschaltbedingung (Ik1p ≥ Isd)",
