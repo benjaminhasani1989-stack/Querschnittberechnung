@@ -161,18 +161,6 @@ def rechnen():
         return render_template("index.html", opts=options(), v=_format_v(CalcInput(), kabel_bez), r=None, kliste=get_kliste(), error=str(e)), 400
 
 
-@app.post("/api/berechnung")
-@login_required
-def api_berechnung():
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify(fehler="JSON-Objekt erwartet"), 400
-    try:
-        inp = parse_input(data)
-    except ValueError as e:
-        return jsonify(fehler=str(e)), 400
-    return jsonify(eingabe=inp.__dict__, ergebnis=to_json(evaluate(inp, TABLES)))
-
 @app.get("/export/excel")
 @login_required
 def export_excel():
@@ -180,7 +168,6 @@ def export_excel():
     ws = wb.active
     ws.title = "Kabelliste"
 
-    # (start_col, span, titel, ist_gelb, gesamtbreite)
     header_groups = [
         (1, 1, "Kabelsortierung", False, 16),
         (2, 1, "Kabelkennzeichnung:", False, 18),
@@ -222,7 +209,6 @@ def export_excel():
     fill_white = PatternFill("solid", fgColor="FFFFFF")
     fill_yellow = PatternFill("solid", fgColor="FFFF99")
 
-    # Titelzeile (Zeile 1)
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=total_cols)
     t_cell = ws.cell(row=1, column=1, value="KABELLISTE HAUPTLEITUNGSSYSTEM")
     t_cell.font = Font(bold=True, size=13, color="FFFFFF")
@@ -230,7 +216,6 @@ def export_excel():
     t_cell.alignment = Alignment(horizontal="left", vertical="center")
     ws.row_dimensions[1].height = 24
 
-    # Spaltenköpfe (Zeile 2 – exakt wie Vorlage mit verbundenen Zellen & gepunkteten Innenlinien)
     ws.row_dimensions[2].height = 140
     yellow_cols = set()
 
@@ -255,7 +240,6 @@ def export_excel():
             cell.border = Border(left=left_b, right=right_b, top=medium, bottom=medium)
             ws.column_dimensions[cell.column_letter].width = sub_w
 
-    # Datenzeilen ab Zeile 3
     for row_idx, row in enumerate(get_kliste(), start=3):
         if row.get("kennzeichnung") == MUSTER:
             c = ws.cell(row=row_idx, column=2, value=MUSTER)
@@ -265,7 +249,6 @@ def export_excel():
         status_list = [row.get("du_status"), row.get("ausloeseregel"), row.get("schaltregel")]
         pruef_txt = "OK" if all(s == "OK" for s in status_list if s) else "PRÜFEN!"
 
-        # Werte den jeweiligen Spalten zuordnen (verbundene Datenzellen wo im Header Doppelspalten sind)
         row_items = [
             (1, 1, row_idx - 2, None),
             (2, 1, row.get("kennzeichnung"), None),
@@ -322,7 +305,7 @@ def export_excel():
                 if c in yellow_cols:
                     cell.fill = fill_yellow
                     cell.font = Font(bold=True)
-                if isinstance(val, (int, float)) and num_fmt:
+                if isinstance(val, (int, float)) and not isinstance(val, bool) and num_fmt:
                     cell.number_format = num_fmt
                 if val == "OK":
                     cell.font = Font(bold=True, color="198754")
@@ -339,8 +322,6 @@ def export_excel():
         download_name=filename,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-
-
 
 
 @app.get("/healthz")
