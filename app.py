@@ -178,6 +178,8 @@ def api_berechnung():
 @app.post("/api/vorschlag")
 @login_required
 def api_vorschlag():
+    from dataclasses import replace
+
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify(fehler="JSON-Objekt erwartet"), 400
@@ -247,53 +249,68 @@ def api_vorschlag():
     if cur_sr.get("H3") != "OK" or (cur_sr.get("J2") and cur_sr.get("J3") not in (None, "", "OK")):
         felder.update(["f_schutz", "f_s_index", "f_length", "f_z_v"])
         diagnose.append({
-    "regel": "Schaltstromregel / Abschaltbedingung (Ik1p ≥ Isd)",
-    "wo": "Links bei „Überstromschutzeinrichtung (Auslösefaktor)“, „Querschnitt“, „Leitungslänge L“ oder „Netzvorimpedanz Zv“",
-    "loesung": "Schutzorgan mit niedrigerem Auslösestrom (z. B. B- statt C-Charakteristik oder kleineres Isd) wählen, Querschnitt vergrößern oder Zv/Länge prüfen."
-})
+            "regel": "Schaltstromregel / Abschaltbedingung (Ik1p ≥ Isd)",
+            "wo": "Links bei „Überstromschutzeinrichtung (Auslösefaktor)“, „Querschnitt“, „Leitungslänge L“ oder „Netzvorimpedanz Zv“",
+            "loesung": "Schutzorgan mit niedrigerem Auslösestrom (z. B. B- statt C-Charakteristik oder kleineres Isd) wählen, Querschnitt vergrößern oder Zv/Länge prüfen."
+        })
 
-norm_in = [6, 10, 13, 16, 20, 25, 32, 35, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600]
-in_kandidaten = [base_inp.i_n]
+    norm_in = [6, 10, 13, 16, 20, 25, 32, 35, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600]
+    in_kandidaten = [base_inp.i_n]
+    if isinstance(ib, (int, float)) and base_inp.i_n < ib:
+        passende_in = [x for x in norm_in if x >= ib]
+        if passende_in:
+            in_kandidaten = [passende_in[0]]
 
-if isinstance(ib, (int, float)) and base_inp.i_n < ib:
-    passende_in = [x for x in norm_in if x >= ib]
-    if passende_in:
-        in_kandidaten = [passende_in[0]]
+    querschnitte = TABLES["querschnitte"]
+    schutz_codes = TABLES["ueberstromschutz"]["codes"]
+    schutz_kandidaten = [base_inp.schutz] + [int(c) for c in schutz_codes if int(c) != base_inp.schutz]
 
-querschnitte = TABLES["querschnitte"]
+    for test_schutz in schutz_kandidaten:
+        for test_in in in_kandidaten:
+            for test_n in (1, 2, 3, 4):
+                if test_n < base_inp.n_par:
+                    continue
+                for idx, q_mm2 in enumerate(querschnitte, start=1):
+                    test_inp = replace(
+                        base_inp,
+                        schutz=test_schutz,
+                        i_n=test_in,
+                        n_par=test_n,
+                        s_index=idx,
+                    )
+                    res = to_json(evaluate(test_inp, TABLES))
+                    if alle_ok(res):
+                        aenderungen = []
+                        if test_schutz != base_inp.schutz:
+                            s_name = next((n for c, n in zip(schutz_codes, TABLES["ueberstromschutz"]["names"]) if int(c) == test_schutz), str(test_schutz))
+                            aenderungen.append(f"Schutzorgan = {' '.join(str(s_name).split())}")
+                        if test_in != base_inp.i_n:
+                            aenderungen.append(f"IN = {test_in:g} A")
+                        if test_n != base_inp.n_par:
+                            aenderungen.append(f"n = {test_n} Parallelleiter")
+                        if idx != base_inp.s_index:
+                            aenderungen.append(f"Querschnitt = {q_mm2} mm²")
 
-for test_in in in_kandidaten:
-    for test_n in (1, 2, 3, 4):
-        if test_n < base_inp.n_par:
-            continue
-        for idx, q_mm2 in enumerate(querschnitte, start=1):
-            test_kw = dict(base_inp.__dict__)
-            test_kw["i_n"] = test_in
-            test_kw["n_par"] = test_n
-            test_kw["s_index"] = idx
-            res = to_json(evaluate(CalcInput(**test_kw), TABLES))
-            if alle_ok(res):
-                aenderungen = []
-                if test_in != base_inp.i_n:
-                    aenderungen.append(f"IN = {test_in:g} A")
-                if test_n != base_inp.n_par:
-                    aenderungen.append(f"n = {test_n} Parallelleiter")
-                if idx != base_inp.s_index:
-                    aenderungen.append(f"Querschnitt = {q_mm2} mm²")
-                return jsonify(
-                    status="loesung_gefunden",
-                    diagnose=diagnose,
-                    felder=list(felder),
-                    aenderungen=aenderungen,
-                    werte={"i_n": test_in, "n_par": test_n, "s_index": idx},
-                )
+                        return jsonify(
+                            status="loesung_gefunden",
+                            diagnose=diagnose,
+                            felder=list(felder),
+                            aenderungen=aenderungen,
+                            werte={
+                                "schutz": test_schutz,
+                                "i_n": test_in,
+                                "n_par": test_n,
+                                "s_index": idx,
+                            },
+                        )
 
-return jsonify(
-    status="keine_auto_loesung",
-    diagnose=diagnose,
-    felder=list(felder),
-    hinweis="Durch Querschnitt oder Parallelleiter allein lässt sich das NOT OK nicht beheben – bitte das Schutzorgan (kleineres Isd / Charakteristik) oder die Netzvorimpedanz Zv anpassen."
-)
+    return jsonify(
+        status="keine_auto_loesung",
+        diagnose=diagnose,
+        felder=list(felder),
+        hinweis="Durch Querschnitt, Parallelleiter oder Schutzorgan allein lässt sich das NOT OK nicht beheben – bitte die Netzvorimpedanz Zv oder Leitungslänge L prüfen."
+    )
+
 @app.get("/export/excel")
 @login_required
 def export_excel():
