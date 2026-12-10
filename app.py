@@ -159,6 +159,7 @@ def rechnen():
         return render_template("index.html", opts=options(), v=_format_v(inp, kabel_bez), r=res, kliste=get_kliste(), error=None)
     except ValueError as e:
         return render_template("index.html", opts=options(), v=_format_v(CalcInput(), kabel_bez), r=None, kliste=get_kliste(), error=str(e)), 400
+        
 @app.post("/api/vorschlag")
 @login_required
 def api_vorschlag():
