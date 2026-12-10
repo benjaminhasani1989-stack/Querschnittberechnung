@@ -105,17 +105,48 @@
                   <div id="va-preview-text" class="va-preview-label"></div>
                 </div>
               </td>
+                        <tr>
+              <td class="lbl-purple">Netzvorimpedanz<br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td>
+              <td class="unit-cell">Z<sub>V</sub> / [Ω]</td>
+              <td>{{ num('z_v') }}</td>
+              <td class="hint-red">
+                <u>übliche Werte:</u><br>
+                0,02 Ω ab Übergabe US-Trafoausgang<br>
+                0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>
+                0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23
+              </td>
             </tr>
-            <tr><td class="lbl-purple">Netzvorimpedanz<br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td><td class="unit-cell">Z<sub>V</sub> / [Ω]</td><td>{{ num('z_v') }}</td><td class="hint-red"><u>übliche Werte:</u><br>0,02 Ω ab Übergabe US-Trafoausgang<br>0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23</td></tr>
             <tr>
               <td colspan="4" style="padding:4px 6px;">
-<div>
+                <div id="advisor-box" class="advisor-box" style="display:none;"></div>
+              </td>
+            </tr>
+            <tr>
+              <td colspan="4" style="padding:5px;">
+                <div class="btn-row">
+                  <button type="submit" name="action" value="calc" class="excel-btn calc">Berechnen</button>
+                  <button type="submit" name="action" value="add" class="excel-btn primary">in Kabelliste übernehmen</button>
+                  <button type="submit" name="action" value="reset" class="excel-btn">Kabelliste rückstellen</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- RECHTE SPALTE: ERGEBNISSE -->
+      <div>
         {% set sr = r.schaltregel if (r and r.schaltregel is mapping) else {} %}
         {% set ar = r.ausloeseregel if (r and r.ausloeseregel is mapping) else {} %}
         {% set j3_val = sr.get('J3') or ('OK' if sr.get('J2') else '') %}
         <table class="excel-table">
           <tbody>
-            <tr class="box-header"><td rowspan="3" style="width: 44%;">Schaltstromregel OD. Schaltfaktor:</td><td class="small" id="r_schalt_h1">{{ show(sr.get('H1', 'Ik1p ≥ Isd')) }}</td><td class="small">≥ Isd</td><td class="small" id="r_schalt_j1">{{ sr.get('J1') or 'ta <' }}</td></tr>
+            <tr class="box-header">
+              <td rowspan="3" style="width: 44%;">Schaltstromregel OD. Schaltfaktor:</td>
+              <td class="small" id="r_schalt_h1">{{ show(sr.get('H1', 'Ik1p ≥ Isd')) }}</td>
+              <td class="small">≥ Isd</td>
+              <td class="small" id="r_schalt_j1">{{ sr.get('J1') or 'ta <' }}</td>
+            </tr>
             <tr class="center bold num"><td id="r_schalt_h2">{{ (show(sr.get('H2')) ~ ' A') if sr else '-' }}</td><td id="r_schalt_i2">{{ (show(sr.get('I2')) ~ (' V' if not sr.get('J1') else ' A')) if sr else '-' }}</td><td id="r_schalt_j2">{{ sr.get('J2', '-') }}</td></tr>
             <tr class="center"><td colspan="2" id="r_schalt_h3" class="{{ 'ok' if sr.get('H3')=='OK' else 'nok' }}">{{ show(sr.get('H3', '-')) }}</td><td id="r_schalt_j3" class="{{ 'ok' if j3_val=='OK' else 'nok' }}">{{ show(j3_val) if j3_val else '-' }}</td></tr>
             <tr><td>{{ sel('du_basis') }}</td><td class="lbl-blue center">IST ΔU:</td><td class="val-blue num" id="r_du">{{ show_pct(r.du) if r else '-' }}</td><td class="center {{ 'ok' if r and r.du_status=='OK' else 'nok' }}" id="r_du_status">{{ r.du_status if r else '-' }}</td></tr>
