@@ -105,8 +105,16 @@
                   <div id="va-preview-text" class="va-preview-label"></div>
                 </div>
               </td>
+                       <tr>
+              <td class="lbl-purple">Netzvorimpedanz<br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td>
+              <td class="unit-cell">Z<sub>V</sub> / [Ω]</td>
+              <td>
+                {{ num('z_v') }}
+                <button type="button" id="btn-zg-to-zv" style="margin-top:4px;width:100%;font-size:11px;padding:3px;cursor:pointer;background:#e9edf4;border:1px solid #8c8c8c;border-radius:3px;font-weight:700;color:#1f4e78;" title="Übernimmt die berechnete Schleifenimpedanz Zg als Vorimpedanz Zv für die nächste Teilstrecke">↓ Zg als Zv übernehmen</button>
+              </td>
+              <td class="hint-red"><u>übliche Werte:</u><br>0,02 Ω ab Übergabe US-Trafoausgang<br>0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23</td>
             </tr>
-            <tr><td class="lbl-purple">Netzvorimpedanz<br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td><td class="unit-cell">Z<sub>V</sub> / [Ω]</td><td>{{ num('z_v') }}</td><td class="hint-red"><u>übliche Werte:</u><br>0,02 Ω ab Übergabe US-Trafoausgang<br>0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23</td></tr>
+
             <tr>
               <td colspan="4" style="padding:4px 6px;">
                 <div id="advisor-box" class="advisor-box" style="display:none;"></div>
@@ -155,26 +163,32 @@
     <a href="/export/excel" class="btn-export">Als Excel (.xlsx) herunterladen</a>
   </div>
 
-  <div class="kliste-wrap">
-    <table class="kliste-table">
-      <thead>
-        <tr><th>Kabelkennzeichnung</th><th>Motorzuleitung</th><th>Material</th><th class="val-yellow">n Parallel</th><th class="val-yellow">Querschnitt [mm²]</th><th>Schutzleiter</th><th class="val-yellow">Länge [m]</th><th class="val-yellow">In [A]</th><th class="val-yellow">Schutzorgan</th><th>Verlegeart</th><th>T umg [°C]</th><th>Faktoren</th><th class="val-yellow">Iz [A]</th><th class="val-yellow">IB [A]</th><th>Auslastung</th><th>max. ΔU</th><th>IST ΔU [V]</th><th>IST ΔU [%]</th><th>ΔU Status</th><th>Reserve L [m]</th><th>Auslöseregel</th><th>Abschaltzeit</th><th>Ia [A]</th><th>Ik1p [A]</th><th>Zv [Ω]</th><th>Zg [Ω]</th><th>Schaltregel</th><th>Un [V]</th><th class="val-yellow">Sn [kVA]</th><th>Pzu [kW]</th></tr>
-      </thead>
-      <tbody>
-        {% for row in kliste %}
-        <tr>
-          <td class="bold">{{ row.kennzeichnung }}</td>
-          {% if row.kennzeichnung == 'MUSTERBERECHNUNG' %}
-            <td colspan="29" style="color:#666; text-align:left;">(Musterzeile – wird bei Klick auf „in Kabelliste übernehmen“ überschrieben)</td>
-          {% else %}
-            <td>{{ row.motor }}</td><td>{{ row.material }}</td><td class="val-yellow num">{{ show(row.n_par) }}</td><td class="val-yellow num">{{ show(row.querschnitt) }}</td><td>{{ row.schutzleiter }}</td><td class="val-yellow num">{{ show(row.laenge) }}</td><td class="val-yellow num">{{ show(row.nennstrom) }}</td><td class="val-yellow">{{ row.schutzorgan }}</td><td>{{ row.verlegeart }}</td><td class="num">{{ show(row.t_umgebung) }}</td><td class="num">{{ show(row.faktoren_summe) }}</td><td class="val-yellow num">{{ show(row.iz) }}</td><td class="val-yellow num">{{ show(row.ib) }}</td><td class="num">{{ show_pct(row.auslastung) }}</td><td class="num">{{ show_pct(row.du_max) }}</td><td class="num">{{ show(row.du_volt) }}</td><td class="num">{{ show_pct(row.du_ist) }}</td><td class="{{ 'ok' if row.du_status=='OK' else 'nok' }}">{{ row.du_status }}</td><td class="num">{{ show(row.reserve_laenge) }}</td><td class="{{ 'ok' if row.ausloeseregel=='OK' else 'nok' }}">{{ row.ausloeseregel }}</td><td>{{ row.abschaltzeit }}</td><td class="num">{{ show(row.abschaltstrom) }}</td><td class="num">{{ show(row.ik1) }}</td><td class="num">{{ show(row.z_vor) }}</td><td class="num">{{ show(row.z_schleife) }}</td><td class="{{ 'ok' if row.schaltregel=='OK' else 'nok' }}">{{ row.schaltregel }}</td><td class="num">{{ show(row.u_n) }}</td><td class="val-yellow num">{{ show(row.s_n) }}</td><td class="num">{{ show(row.p_zu) }}</td>
-          {% endif %}
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="kliste-wrap">
+    <form method="post">
+      <table class="kliste-table">
+        <thead>
+          <tr><th>Kabelkennzeichnung</th><th>Motorzuleitung</th><th>Material</th><th class="val-yellow">n Parallel</th><th class="val-yellow">Querschnitt [mm²]</th><th>Schutzleiter</th><th class="val-yellow">Länge [m]</th><th class="val-yellow">In [A]</th><th class="val-yellow">Schutzorgan</th><th>Verlegeart</th><th>T umg [°C]</th><th>Faktoren</th><th class="val-yellow">Iz [A]</th><th class="val-yellow">IB [A]</th><th>Auslastung</th><th>max. ΔU</th><th>IST ΔU [V]</th><th>IST ΔU [%]</th><th>ΔU Status</th><th>Reserve L [m]</th><th>Auslöseregel</th><th>Abschaltzeit</th><th>Ia [A]</th><th>Ik1p [A]</th><th>Zv [Ω]</th><th>Zg [Ω]</th><th>Schaltregel</th><th>Un [V]</th><th class="val-yellow">Sn [kVA]</th><th>Pzu [kW]</th><th>Aktion</th></tr>
+        </thead>
+        <tbody>
+          {% for row in kliste %}
+          <tr>
+            <td class="bold">{{ row.kennzeichnung }}</td>
+            {% if row.kennzeichnung == 'MUSTERBERECHNUNG' %}
+              <td colspan="30" style="color:#666; text-align:left;">(Musterzeile – wird bei Klick auf „in Kabelliste übernehmen“ überschrieben)</td>
+            {% else %}
+              <td>{{ row.motor }}</td><td>{{ row.material }}</td><td class="val-yellow num">{{ show(row.n_par) }}</td><td class="val-yellow num">{{ show(row.querschnitt) }}</td><td>{{ row.schutzleiter }}</td><td class="val-yellow num">{{ show(row.laenge) }}</td><td class="val-yellow num">{{ show(row.nennstrom) }}</td><td class="val-yellow">{{ row.schutzorgan }}</td><td>{{ row.verlegeart }}</td><td class="num">{{ show(row.t_umgebung) }}</td><td class="num">{{ show(row.faktoren_summe) }}</td><td class="val-yellow num">{{ show(row.iz) }}</td><td class="val-yellow num">{{ show(row.ib) }}</td><td class="num">{{ show_pct(row.auslastung) }}</td><td class="num">{{ show_pct(row.du_max) }}</td><td class="num">{{ show(row.du_volt) }}</td><td class="num">{{ show_pct(row.du_ist) }}</td><td class="{{ 'ok' if row.du_status=='OK' else 'nok' }}">{{ row.du_status }}</td><td class="num">{{ show(row.reserve_laenge) }}</td><td class="{{ 'ok' if row.ausloeseregel=='OK' else 'nok' }}">{{ row.ausloeseregel }}</td><td>{{ row.abschaltzeit }}</td><td class="num">{{ show(row.abschaltstrom) }}</td><td class="num">{{ show(row.ik1) }}</td><td class="num">{{ show(row.z_vor) }}</td><td class="num">{{ show(row.z_schleife) }}</td><td class="{{ 'ok' if row.schaltregel=='OK' else 'nok' }}">{{ row.schaltregel }}</td><td class="num">{{ show(row.u_n) }}</td><td class="val-yellow num">{{ show(row.s_n) }}</td><td class="num">{{ show(row.p_zu) }}</td>
+              <td style="white-space:nowrap;">
+                {% if row._raw_input %}<button type="submit" name="action" value="load_{{ loop.index0 }}" title="In Rechner laden" style="cursor:pointer;border:1px solid #8c8c8c;background:#e9edf4;border-radius:3px;padding:2px 6px;">✎</button>{% endif %}
+                <button type="submit" name="action" value="delete_{{ loop.index0 }}" title="Zeile löschen" style="cursor:pointer;border:1px solid #dc3545;background:#f8d7da;color:#842029;border-radius:3px;padding:2px 6px;font-weight:700;">✕</button>
+              </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </form>
   </div>
-</div>
+
 
 <script>
 (function() {
@@ -304,8 +318,16 @@
               if (sug.werte.s_index !== undefined) {
                 document.getElementById('f_s_index').value = sug.werte.s_index;
               }
-              liveCalc();
-            });
+              
+               const btnZgZv = document.getElementById('btn-zg-to-zv');
+  if (btnZgZv) {
+    btnZgZv.addEventListener('click', () => {
+      const zgTxt = document.getElementById('r_z_g').textContent.trim();
+      if (zgTxt && zgTxt !== '-' && !zgTxt.startsWith('#')) {
+        document.getElementById('f_z_v').value = zgTxt;
+        liveCalc();
+      }
+    });
           } else {
             advBox.className = 'advisor-box advisor-warn';
             advBox.innerHTML =
