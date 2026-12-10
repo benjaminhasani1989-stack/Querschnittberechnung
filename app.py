@@ -180,124 +180,154 @@ def export_excel():
     ws = wb.active
     ws.title = "Kabelliste"
 
-    # (Schlüssel_aus_kabelliste, Exakter_Original_Spaltentitel, Spaltenbreite, Ist_Gelb)
-    cols = [
-        ("kabelsortierung", "Kabelsortierung", 16, False),
-        ("kennzeichnung", "Kabelkennzeichnung:", 18, False),
-        ("leitertemp", "Leiterisolation, zul.", 9, False),
-        ("material", "CU- oder AL Leiter:", 9, False),
-        ("n_par", "n x Anzahl Strecken\n(Parallelleiter):", 9, True),
-        ("querschnitt", "Querschnitt Aussenleiter\n(einfache Strecke 1 x S):", 10, True),
-        ("schutzleiter", "Querschnitt Schutzleiter:", 10, True),
-        ("laenge", "einfache Leitungslänge:", 9, True),
-        ("nennstrom_art", "Nennstrom und Art der\nÜber-\nstromschutzeinrichtung :", 14, True),
-        ("verlegeart", "Referenzverlegeart\nLeitungsanlage:", 12, False),
-        ("t_umgebung", "ört. Umgebungs-\ntemperatur:", 9, False),
-        ("faktoren_summe", "Summe aller\nReduktionsfaktoren:", 9, False),
-        ("iz", "Strombelastbarkeit Leiter\nGESAMT,\nINKL. Reduktionsfaktoren:", 10, True),
-        ("ib", "Betriebsstrom:", 9, True),
-        ("auslastung", "Kabelauslastung INKL.\nReduktion:", 9, False),
-        ("du_max", "max zul. ΔU (Vorgabe):", 9, False),
-        ("du_ist_kombi", "IST ΔU_R Betrieb°C:", 16, False),
-        ("reserve_laenge", "verfügbare Reserve\nLeitungslänge bis ΔUmax:", 10, False),
-        ("ausloeseregel", "Auslöseregel Überlast:", 9, False),
-        ("abschaltzeit", "Vorgabe Abschaltzeit [sec]\nOD. Schaltregel:", 10, False),
-        ("abschaltstrom", "notwendiger\nAbschaltstrom\n(Auslösefaktor):", 10, False),
-        ("ik1", "einpoliger\nKurzschlussstrom:", 10, False),
-        ("z_vor", "Netzvorimpedanz\n(bis Berechnung sbeginn):", 10, False),
-        ("z_schleife", "gesamt Impedanz\nFehlerschleife:", 10, False),
-        ("schaltregel", "Schaltstromregel:", 9, False),
-        ("u_n", "Nennspannung :", 9, False),
-        ("s_n", "Scheinleistung :", 10, True),
-        ("p_zu", "zugeführte Leistung:", 10, False),
-        ("pruefanmerkung", "PRÜFANMERKUNG", 18, False),
+    # (start_col, span, titel, ist_gelb, gesamtbreite)
+    header_groups = [
+        (1, 1, "Kabelsortierung", False, 16),
+        (2, 1, "Kabelkennzeichnung:", False, 18),
+        (3, 1, "Leiterisolation, zul.", False, 7),
+        (4, 1, "CU- oder AL Leiter:", False, 7),
+        (5, 2, "n x Anzahl Strecken\n(Parallelleiter):", True, 9),
+        (7, 1, "Querschnitt Aussenleiter\n(einfache Strecke 1 x S):", True, 8),
+        (8, 1, "Querschnitt Schutzleiter:", True, 8),
+        (9, 1, "einfache Leitungslänge:", True, 8),
+        (10, 3, "Nennstrom und Art der\nÜber-\nstromschutzeinrichtung :", True, 14),
+        (13, 1, "Referenzverlegeart\nLeitungsanlage:", False, 9),
+        (14, 2, "ört. Umgebungs-\ntemperatur:", False, 9),
+        (16, 1, "Summe aller\nReduktionsfaktoren:", False, 8),
+        (17, 1, "Strombelastbarkeit Leiter\nGESAMT,\nINKL. Reduktionsfaktoren:", True, 8),
+        (18, 1, "Betriebsstrom:", True, 8),
+        (19, 1, "Kabelauslastung INKL.\nReduktion:", False, 8),
+        (20, 1, "max zul. ΔU (Vorgabe):", False, 8),
+        (21, 2, "IST ΔU_R Betrieb°C:", False, 16),
+        (23, 1, "verfügbare Reserve\nLeitungslänge bis ΔUmax:", False, 9),
+        (24, 1, "Auslöseregel Überlast:", False, 8),
+        (25, 2, "Vorgabe Abschaltzeit [sec]\nOD. Schaltregel:", False, 10),
+        (27, 2, "notwendiger\nAbschaltstrom\n(Auslösefaktor):", False, 10),
+        (29, 1, "einpoliger\nKurzschlussstrom:", False, 9),
+        (30, 2, "Netzvorimpedanz\n(bis Berechnung sbeginn):", False, 10),
+        (32, 1, "gesamt Impedanz\nFehlerschleife:", False, 9),
+        (33, 1, "Schaltstromregel:", False, 8),
+        (34, 1, "Nennspannung :", False, 8),
+        (35, 2, "Scheinleistung :", True, 11),
+        (37, 2, "zugeführte Leistung:", False, 11),
+        (39, 1, "PRÜFANMERKUNG", False, 18),
     ]
 
-    pct_keys = {"auslastung", "du_max", "du_ist"}
+    total_cols = 39
+    solid = Side(border_style="thin", color="000000")
+    medium = Side(border_style="medium", color="000000")
+    dotted = Side(border_style="dotted", color="808080")
 
-    thin = Side(border_style="thin", color="000000")
-    border = Border(left=thin, right=thin, top=thin, bottom=thin)
     fill_title = PatternFill("solid", fgColor="1F4E78")
-    fill_header = PatternFill("solid", fgColor="FFFFFF")
+    fill_white = PatternFill("solid", fgColor="FFFFFF")
     fill_yellow = PatternFill("solid", fgColor="FFFF99")
 
     # Titelzeile (Zeile 1)
-    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(cols))
-    title_cell = ws.cell(row=1, column=1, value="KABELLISTE HAUPTLEITUNGSSYSTEM")
-    title_cell.font = Font(bold=True, size=13, color="FFFFFF")
-    title_cell.fill = fill_title
-    title_cell.alignment = Alignment(horizontal="left", vertical="center")
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=total_cols)
+    t_cell = ws.cell(row=1, column=1, value="KABELLISTE HAUPTLEITUNGSSYSTEM")
+    t_cell.font = Font(bold=True, size=13, color="FFFFFF")
+    t_cell.fill = fill_title
+    t_cell.alignment = Alignment(horizontal="left", vertical="center")
     ws.row_dimensions[1].height = 24
 
-    # Spaltenköpfe (Zeile 2 – senkrecht gedreht wie im Original)
-    ws.row_dimensions[2].height = 135
-    for col_idx, (_, title, width, is_yellow) in enumerate(cols, start=1):
-        cell = ws.cell(row=2, column=col_idx, value=title)
-        cell.font = Font(bold=True, size=9)
-        cell.fill = fill_yellow if is_yellow else fill_header
-        cell.alignment = Alignment(horizontal="center", vertical="bottom", text_rotation=90, wrap_text=True)
-        cell.border = border
-        col_letter = cell.column_letter
-        ws.column_dimensions[col_letter].width = width
+    # Spaltenköpfe (Zeile 2 – exakt wie Vorlage mit verbundenen Zellen & gepunkteten Innenlinien)
+    ws.row_dimensions[2].height = 140
+    yellow_cols = set()
+
+    for start_c, span, title, is_yellow, width in header_groups:
+        end_c = start_c + span - 1
+        if span > 1:
+            ws.merge_cells(start_row=2, start_column=start_c, end_row=2, end_column=end_c)
+
+        sub_w = round(width / span, 1)
+        for c in range(start_c, end_c + 1):
+            if is_yellow:
+                yellow_cols.add(c)
+            cell = ws.cell(row=2, column=c)
+            if c == start_c:
+                cell.value = title
+            cell.font = Font(bold=True, size=9)
+            cell.fill = fill_yellow if is_yellow else fill_white
+            cell.alignment = Alignment(horizontal="center", vertical="bottom", text_rotation=90, wrap_text=True)
+
+            left_b = medium if c in (1, 2) else (solid if c == start_c else dotted)
+            right_b = medium if c in (1, total_cols) else (solid if c == end_c else dotted)
+            cell.border = Border(left=left_b, right=right_b, top=medium, bottom=medium)
+            ws.column_dimensions[cell.column_letter].width = sub_w
 
     # Datenzeilen ab Zeile 3
     for row_idx, row in enumerate(get_kliste(), start=3):
         if row.get("kennzeichnung") == MUSTER:
-            cell = ws.cell(row=row_idx, column=2, value=MUSTER)
-            cell.font = Font(italic=True, color="666666")
+            c = ws.cell(row=row_idx, column=2, value=MUSTER)
+            c.font = Font(italic=True, color="666666")
             continue
 
-        # Kombinierte Felder wie im Original aufbereiten
-        in_val = row.get("nennstrom")
-        schutz_val = row.get("schutzorgan") or ""
-        in_str = f"{in_val:.0f} A" if isinstance(in_val, (int, float)) else str(in_val or "")
-        nennstrom_art = f"{in_str} {schutz_val}".strip()
-
-        du_v = row.get("du_volt")
-        du_p = row.get("du_ist")
-        du_v_str = f"{du_v:.2f} V".replace(".", ",") if isinstance(du_v, (int, float)) else str(du_v or "")
-        du_p_str = f"{du_p * 100:.2f} %".replace(".", ",") if isinstance(du_p, (int, float)) else str(du_p or "")
-        du_ist_kombi = f"{du_v_str} ({du_p_str})".strip() if (du_v_str or du_p_str) else ""
-
-        # Prüfanmerkung automatisch setzen
         status_list = [row.get("du_status"), row.get("ausloeseregel"), row.get("schaltregel")]
         pruef_txt = "OK" if all(s == "OK" for s in status_list if s) else "PRÜFEN!"
 
-        for col_idx, (key, _, _, is_yellow) in enumerate(cols, start=1):
-            if key == "kabelsortierung":
-                val = row_idx - 2
-            elif key == "leitertemp":
-                val = row.get("leitertemp") or row.get("isolierung") or "70°C"
-            elif key == "nennstrom_art":
-                val = nennstrom_art
-            elif key == "du_ist_kombi":
-                val = du_ist_kombi
-            elif key == "pruefanmerkung":
-                val = pruef_txt
-            else:
-                val = row.get(key)
+        # Werte den jeweiligen Spalten zuordnen (verbundene Datenzellen wo im Header Doppelspalten sind)
+        row_items = [
+            (1, 1, row_idx - 2, None),
+            (2, 1, row.get("kennzeichnung"), None),
+            (3, 1, row.get("leitertemp") or row.get("isolierung") or "70°C", None),
+            (4, 1, row.get("material"), None),
+            (5, 2, row.get("n_par"), "0"),
+            (7, 1, row.get("querschnitt"), "0.00"),
+            (8, 1, row.get("schutzleiter"), None),
+            (9, 1, row.get("laenge"), "0.00"),
+            (10, 1, row.get("nennstrom"), '0" A"'),
+            (11, 2, row.get("schutzorgan"), None),
+            (13, 1, row.get("verlegeart"), None),
+            (14, 2, row.get("t_umgebung"), '0" °C"'),
+            (16, 1, row.get("faktoren_summe"), "0.00"),
+            (17, 1, row.get("iz"), "0.00"),
+            (18, 1, row.get("ib"), "0.00"),
+            (19, 1, row.get("auslastung"), "0.00%"),
+            (20, 1, row.get("du_max"), "0.00%"),
+            (21, 1, row.get("du_volt"), '0.00" V"'),
+            (22, 1, row.get("du_ist"), "0.00%"),
+            (23, 1, row.get("reserve_laenge"), "0.00"),
+            (24, 1, row.get("ausloeseregel"), None),
+            (25, 2, row.get("abschaltzeit"), None),
+            (27, 2, row.get("abschaltstrom"), "0.00"),
+            (29, 1, row.get("ik1"), "0.00"),
+            (30, 2, row.get("z_vor"), "0.00"),
+            (32, 1, row.get("z_schleife"), "0.00"),
+            (33, 1, row.get("schaltregel"), None),
+            (34, 1, row.get("u_n"), "0"),
+            (35, 2, row.get("s_n"), "0.00"),
+            (37, 2, row.get("p_zu"), "0.00"),
+            (39, 1, pruef_txt, None),
+        ]
+
+        for start_c, span, val, num_fmt in row_items:
+            end_c = start_c + span - 1
+            if span > 1:
+                ws.merge_cells(start_row=row_idx, start_column=start_c, end_row=row_idx, end_column=end_c)
 
             if isinstance(val, dict) and "fehler" in val:
                 val = val["fehler"]
 
-            cell = ws.cell(row=row_idx, column=col_idx, value=val)
-            cell.border = border
-            cell.alignment = Alignment(horizontal="center", vertical="center")
-
-            if is_yellow:
-                cell.fill = fill_yellow
-                cell.font = Font(bold=True)
-
-            if isinstance(val, (int, float)) and key != "kabelsortierung":
-                if key in pct_keys:
-                    cell.number_format = "0.00%"
-                else:
-                    cell.number_format = "0.00"
-
-            if val == "OK":
-                cell.font = Font(bold=True, color="198754")
-            elif val in ("NOT OK", "PRÜFEN!"):
-                cell.font = Font(bold=True, color="DC3545")
+            for c in range(start_c, end_c + 1):
+                cell = ws.cell(row=row_idx, column=c)
+                if c == start_c:
+                    cell.value = val
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+                cell.border = Border(
+                    left=solid if c == start_c else dotted,
+                    right=solid if c == end_c else dotted,
+                    top=solid,
+                    bottom=solid,
+                )
+                if c in yellow_cols:
+                    cell.fill = fill_yellow
+                    cell.font = Font(bold=True)
+                if isinstance(val, (int, float)) and num_fmt:
+                    cell.number_format = num_fmt
+                if val == "OK":
+                    cell.font = Font(bold=True, color="198754")
+                elif val in ("NOT OK", "PRÜFEN!"):
+                    cell.font = Font(bold=True, color="DC3545")
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -309,6 +339,7 @@ def export_excel():
         download_name=filename,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
+
 
 
 
