@@ -159,6 +159,129 @@ def rechnen():
         return render_template("index.html", opts=options(), v=_format_v(inp, kabel_bez), r=res, kliste=get_kliste(), error=None)
     except ValueError as e:
         return render_template("index.html", opts=options(), v=_format_v(CalcInput(), kabel_bez), r=None, kliste=get_kliste(), error=str(e)), 400
+@app.post("/api/vorschlag")
+@login_required
+def api_vorschlag():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(fehler="JSON-Objekt erwartet"), 400
+    try:
+        base_inp = parse_input(data)
+    except ValueError as e:
+        return jsonify(fehler=str(e)), 400
+
+    cur_res = to_json(evaluate(base_inp, TABLES))
+    cur_sr = cur_res.get("schaltregel") if isinstance(cur_res.get("schaltregel"), dict) else {}
+    cur_ar = cur_res.get("ausloeseregel") if isinstance(cur_res.get("ausloeseregel"), dict) else {}
+
+    def alle_ok(res: dict[str, Any]) -> bool:
+        sr = res.get("schaltregel") if isinstance(res.get("schaltregel"), dict) else {}
+        ar = res.get("ausloeseregel") if isinstance(res.get("ausloeseregel"), dict) else {}
+        return (
+            res.get("du_status") == "OK"
+            and res.get("nennstromregel") == "OK"
+            and ar.get("H25") == "OK"
+            and sr.get("H3") == "OK"
+            and (not sr.get("J2") or sr.get("J3") in (None, "", "OK"))
+        )
+
+    if alle_ok(cur_res):
+        return jsonify(status="alle_ok", felder=[])
+
+    diagnose = []
+    felder = set()
+    ib = cur_res.get("i_b")
+    iz = cur_res.get("i_z")
+
+    # 1. Nennstromregel (IB <= IN <= Iz)
+    if cur_res.get("nennstromregel") != "OK":
+        if isinstance(ib, (int, float)) and base_inp.i_n < ib:
+            felder.add("f_i_n")
+            diagnose.append({
+                "regel": "Nennstromregel (IB ≤ IN ≤ Iz)",
+                "wo": f"Links bei „Nennstrom Überstromschutzeinrichtung IN“ ({base_inp.i_n:g} A < IB {ib:.2f} A)",
+                "loesung": "Nennstrom IN mindestens auf den Betriebsstrom IB erhöhen."
+            })
+        else:
+            felder.update(["f_s_index", "f_n_par", "f_verlegeart"])
+            iz_txt = f"{iz:.2f} A" if isinstance(iz, (int, float)) else "-"
+            diagnose.append({
+                "regel": "Nennstromregel (IN ≤ Iz)",
+                "wo": f"Links bei „Querschnitt“, „Parallelleiter n“, „Verlegeart“ oder „Häufung“ (IN {base_inp.i_n:g} A > Iz {iz_txt})",
+                "loesung": "Größeren Querschnitt wählen, Parallelleiter n erhöhen oder bessere Verlegeart/weniger Häufung vorsehen."
+            })
+
+    # 2. Auslöseregel Überlast (I2 <= 1,45 * Iz)
+    if cur_ar.get("H25") != "OK":
+        felder.update(["f_s_index", "f_schutz"])
+        diagnose.append({
+            "regel": "Auslöseregel Überlast (I2 ≤ 1,45 × Iz)",
+            "wo": "Links bei „Querschnitt“, „Überstromschutzeinrichtung (Schutzorgan)“ oder „Reduktionsfaktoren“",
+            "loesung": "Querschnitt erhöhen oder Schutzorgan mit kleinerem Prüfstromfaktor wählen."
+        })
+
+    # 3. Spannungsfall (IST dU <= Vorgabe dUmax)
+    if cur_res.get("du_status") != "OK":
+        felder.update(["f_s_index", "f_length", "f_n_par"])
+        du_ist = cur_res.get("du")
+        du_pct = f"{du_ist * 100:.2f} %" if isinstance(du_ist, (int, float)) else "-"
+        diagnose.append({
+            "regel": f"Spannungsfall ΔU (IST {du_pct} > Vorgabe {base_inp.du_max * 100:.2f} %)",
+            "wo": "Links bei „Querschnitt“, „einfache Leitungslänge L“, „Parallelleiter n“ oder „Vorgabe ΔUmax“",
+            "loesung": "Größeren Querschnitt wählen, Parallelleiter n erhöhen oder zulässige ΔU-Staffelung prüfen."
+        })
+
+    # 4. Schaltstromregel / Abschaltzeit (Ik1p >= Isd / ta <)
+    if cur_sr.get("H3") != "OK" or (cur_sr.get("J2") and cur_sr.get("J3") not in (None, "", "OK")):
+        felder.update(["f_schutz", "f_s_index", "f_length", "f_z_v"])
+        diagnose.append({
+            "regel": "Schaltstromregel / Abschaltbedingung (Ik1p ≥ Isd)",
+            "wo": "Links bei „Überstromschutzeinrichtung (Auslösefaktor)“, „Querschnitt“, „Leitungslänge L“ oder „Netzvorimpedanz Zv“",
+            "loesung": "Schutzorgan mit niedrigerem Auslösestrom (z. B. B- statt C-Charakteristik oder kleineres Isd) wählen, Querschnitt vergrößern oder Zv/Länge prüfen."
+        })
+
+    # Automatische Suche nach einer passenden Kombination (IN, n_par, Querschnitt)
+    norm_in = [6, 10, 13, 16, 20, 25, 32, 35, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600]
+    in_kandidaten = [base_inp.i_n]
+    if isinstance(ib, (int, float)) and base_inp.i_n < ib:
+        passende_in = [x for x in norm_in if x >= ib]
+        if passende_in:
+            in_kandidaten = [passende_in[0]]
+
+    querschnitte = TABLES["querschnitte"]
+    for test_in in in_kandidaten:
+        for test_n in (1, 2, 3, 4):
+            if test_n < base_inp.n_par:
+                continue
+            for idx, q_mm2 in enumerate(querschnitte, start=1):
+                test_kw = dict(base_inp.__dict__)
+                test_kw["i_n"] = test_in
+                test_kw["n_par"] = test_n
+                test_kw["s_index"] = idx
+                res = to_json(evaluate(CalcInput(**test_kw), TABLES))
+                if alle_ok(res):
+                    aenderungen = []
+                    if test_in != base_inp.i_n:
+                        aenderungen.append(f"IN = {test_in:g} A")
+                    if test_n != base_inp.n_par:
+                        aenderungen.append(f"n = {test_n} Parallelleiter")
+                    if idx != base_inp.s_index:
+                        aenderungen.append(f"Querschnitt = {q_mm2} mm²")
+
+                    return jsonify(
+                        status="loesung_gefunden",
+                        diagnose=diagnose,
+                        felder=list(felder),
+                        aenderungen=aenderungen,
+                        werte={"i_n": test_in, "n_par": test_n, "s_index": idx},
+                    )
+
+    return jsonify(
+        status="keine_auto_loesung",
+        diagnose=diagnose,
+        felder=list(felder),
+        hinweis="Durch Querschnitt oder Parallelleiter allein lässt sich das NOT OK nicht beheben – bitte das Schutzorgan (kleineres Isd / Charakteristik) oder die Netzvorimpedanz Zv anpassen."
+    )
 
 
 @app.get("/export/excel")
