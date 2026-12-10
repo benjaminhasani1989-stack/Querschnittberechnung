@@ -177,76 +177,110 @@ def api_berechnung():
 @app.get("/export/excel")
 @login_required
 
+@app.get("/export/excel")
+@login_required
 def export_excel():
     wb = Workbook()
     ws = wb.active
     ws.title = "Kabelliste"
 
-    headers = [
-        ("kennzeichnung", "Kabelkennzeichnung"),
-        ("motor", "Motorzuleitung"),
-        ("material", "CU- oder AL-Leiter"),
-        ("n_par", "n Parallelleiter"),
-        ("querschnitt", "Querschnitt Außenleiter [mm²]"),
-        ("schutzleiter", "Querschnitt Schutzleiter"),
-        ("laenge", "Leitungslänge [m]"),
-        ("nennstrom", "Nennstrom In [A]"),
-        ("schutzorgan", "Überstromschutzeinrichtung"),
-        ("verlegeart", "Referenzverlegeart"),
-        ("t_umgebung", "Umgebungstemp. [°C]"),
-        ("faktoren_summe", "Summe Reduktionsfaktoren"),
-        ("iz", "Iz GESAMT [A]"),
-        ("ib", "Betriebsstrom IB [A]"),
-        ("auslastung", "Kabelauslastung [%]"),
-        ("du_max", "max. zul. ΔU [%]"),
-        ("du_volt", "IST ΔU [V]"),
-        ("du_ist", "IST ΔU [%]"),
-        ("du_status", "ΔU Status"),
-        ("reserve_laenge", "Reserve Leitungslänge [m]"),
-        ("ausloeseregel", "Auslöseregel Überlast"),
-        ("abschaltzeit", "Vorgabe Abschaltzeit [s]"),
-        ("abschaltstrom", "notw. Abschaltstrom Ia [A]"),
-        ("ik1", "Kurzschlussstrom Ik1p [A]"),
-        ("z_vor", "Netzvorimpedanz Zv [Ω]"),
-        ("z_schleife", "Schleifenimpedanz Zg [Ω]"),
-        ("schaltregel", "Schaltstromregel"),
-        ("u_n", "Nennspannung Un [V]"),
-        ("s_n", "Scheinleistung Sn [kVA]"),
-        ("p_zu", "zugeführte Leistung Pzu [kW]"),
+    # (Schlüssel_aus_kabelliste, Exakter_Original_Spaltentitel, Spaltenbreite, Ist_Gelb)
+    cols = [
+        ("kabelsortierung", "Kabelsortierung", 16, False),
+        ("kennzeichnung", "Kabelkennzeichnung:", 18, False),
+        ("leitertemp", "Leiterisolation, zul.", 9, False),
+        ("material", "CU- oder AL Leiter:", 9, False),
+        ("n_par", "n x Anzahl Strecken\n(Parallelleiter):", 9, True),
+        ("querschnitt", "Querschnitt Aussenleiter\n(einfache Strecke 1 x S):", 10, True),
+        ("schutzleiter", "Querschnitt Schutzleiter:", 10, True),
+        ("laenge", "einfache Leitungslänge:", 9, True),
+        ("nennstrom_art", "Nennstrom und Art der\nÜber-\nstromschutzeinrichtung :", 14, True),
+        ("verlegeart", "Referenzverlegeart\nLeitungsanlage:", 12, False),
+        ("t_umgebung", "ört. Umgebungs-\ntemperatur:", 9, False),
+        ("faktoren_summe", "Summe aller\nReduktionsfaktoren:", 9, False),
+        ("iz", "Strombelastbarkeit Leiter\nGESAMT,\nINKL. Reduktionsfaktoren:", 10, True),
+        ("ib", "Betriebsstrom:", 9, True),
+        ("auslastung", "Kabelauslastung INKL.\nReduktion:", 9, False),
+        ("du_max", "max zul. ΔU (Vorgabe):", 9, False),
+        ("du_ist_kombi", "IST ΔU_R Betrieb°C:", 16, False),
+        ("reserve_laenge", "verfügbare Reserve\nLeitungslänge bis ΔUmax:", 10, False),
+        ("ausloeseregel", "Auslöseregel Überlast:", 9, False),
+        ("abschaltzeit", "Vorgabe Abschaltzeit [sec]\nOD. Schaltregel:", 10, False),
+        ("abschaltstrom", "notwendiger\nAbschaltstrom\n(Auslösefaktor):", 10, False),
+        ("ik1", "einpoliger\nKurzschlussstrom:", 10, False),
+        ("z_vor", "Netzvorimpedanz\n(bis Berechnung sbeginn):", 10, False),
+        ("z_schleife", "gesamt Impedanz\nFehlerschleife:", 10, False),
+        ("schaltregel", "Schaltstromregel:", 9, False),
+        ("u_n", "Nennspannung :", 9, False),
+        ("s_n", "Scheinleistung :", 10, True),
+        ("p_zu", "zugeführte Leistung:", 10, False),
+        ("pruefanmerkung", "PRÜFANMERKUNG", 18, False),
     ]
 
-    yellow_keys = {"n_par", "querschnitt", "laenge", "nennstrom", "schutzorgan", "iz", "ib", "s_n"}
     pct_keys = {"auslastung", "du_max", "du_ist"}
 
-    thin = Side(border_style="thin", color="8C8C8C")
+    thin = Side(border_style="thin", color="000000")
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
     fill_title = PatternFill("solid", fgColor="1F4E78")
-    fill_header = PatternFill("solid", fgColor="D9E1F2")
-    fill_yellow = PatternFill("solid", fgColor="FFF2CC")
+    fill_header = PatternFill("solid", fgColor="FFFFFF")
+    fill_yellow = PatternFill("solid", fgColor="FFFF99")
 
-    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(headers))
+    # Titelzeile (Zeile 1)
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(cols))
     title_cell = ws.cell(row=1, column=1, value="KABELLISTE HAUPTLEITUNGSSYSTEM")
     title_cell.font = Font(bold=True, size=13, color="FFFFFF")
     title_cell.fill = fill_title
     title_cell.alignment = Alignment(horizontal="left", vertical="center")
     ws.row_dimensions[1].height = 24
 
-    ws.row_dimensions[2].height = 32
-    for col_idx, (key, title) in enumerate(headers, start=1):
+    # Spaltenköpfe (Zeile 2 – senkrecht gedreht wie im Original)
+    ws.row_dimensions[2].height = 135
+    for col_idx, (_, title, width, is_yellow) in enumerate(cols, start=1):
         cell = ws.cell(row=2, column=col_idx, value=title)
-        cell.font = Font(bold=True, size=10)
-        cell.fill = fill_yellow if key in yellow_keys else fill_header
-        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.font = Font(bold=True, size=9)
+        cell.fill = fill_yellow if is_yellow else fill_header
+        cell.alignment = Alignment(horizontal="center", vertical="bottom", text_rotation=90, wrap_text=True)
         cell.border = border
+        col_letter = cell.column_letter
+        ws.column_dimensions[col_letter].width = width
 
+    # Datenzeilen ab Zeile 3
     for row_idx, row in enumerate(get_kliste(), start=3):
         if row.get("kennzeichnung") == MUSTER:
-            cell = ws.cell(row=row_idx, column=1, value=MUSTER)
+            cell = ws.cell(row=row_idx, column=2, value=MUSTER)
             cell.font = Font(italic=True, color="666666")
             continue
 
-        for col_idx, (key, _) in enumerate(headers, start=1):
-            val = row.get(key)
+        # Kombinierte Felder wie im Original aufbereiten
+        in_val = row.get("nennstrom")
+        schutz_val = row.get("schutzorgan") or ""
+        in_str = f"{in_val:.0f} A" if isinstance(in_val, (int, float)) else str(in_val or "")
+        nennstrom_art = f"{in_str} {schutz_val}".strip()
+
+        du_v = row.get("du_volt")
+        du_p = row.get("du_ist")
+        du_v_str = f"{du_v:.2f} V".replace(".", ",") if isinstance(du_v, (int, float)) else str(du_v or "")
+        du_p_str = f"{du_p * 100:.2f} %".replace(".", ",") if isinstance(du_p, (int, float)) else str(du_p or "")
+        du_ist_kombi = f"{du_v_str} ({du_p_str})".strip() if (du_v_str or du_p_str) else ""
+
+        # Prüfanmerkung automatisch setzen
+        status_list = [row.get("du_status"), row.get("ausloeseregel"), row.get("schaltregel")]
+        pruef_txt = "OK" if all(s == "OK" for s in status_list if s) else "PRÜFEN!"
+
+        for col_idx, (key, _, _, is_yellow) in enumerate(cols, start=1):
+            if key == "kabelsortierung":
+                val = row_idx - 2
+            elif key == "leitertemp":
+                val = row.get("leitertemp") or row.get("isolierung") or "70°C"
+            elif key == "nennstrom_art":
+                val = nennstrom_art
+            elif key == "du_ist_kombi":
+                val = du_ist_kombi
+            elif key == "pruefanmerkung":
+                val = pruef_txt
+            else:
+                val = row.get(key)
+
             if isinstance(val, dict) and "fehler" in val:
                 val = val["fehler"]
 
@@ -254,11 +288,11 @@ def export_excel():
             cell.border = border
             cell.alignment = Alignment(horizontal="center", vertical="center")
 
-            if key in yellow_keys:
+            if is_yellow:
                 cell.fill = fill_yellow
                 cell.font = Font(bold=True)
 
-            if isinstance(val, (int, float)):
+            if isinstance(val, (int, float)) and key != "kabelsortierung":
                 if key in pct_keys:
                     cell.number_format = "0.00%"
                 else:
@@ -266,12 +300,8 @@ def export_excel():
 
             if val == "OK":
                 cell.font = Font(bold=True, color="198754")
-            elif val == "NOT OK":
+            elif val in ("NOT OK", "PRÜFEN!"):
                 cell.font = Font(bold=True, color="DC3545")
-
-    for col_idx, (_, title) in enumerate(headers, start=1):
-        col_letter = ws.cell(row=2, column=col_idx).column_letter
-        ws.column_dimensions[col_letter].width = max(len(title) + 3, 13)
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -283,6 +313,7 @@ def export_excel():
         download_name=filename,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
+
 
 
 @app.get("/healthz")
