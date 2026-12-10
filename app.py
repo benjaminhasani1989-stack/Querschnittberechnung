@@ -25,7 +25,7 @@ log = logging.getLogger("querschnitt")
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "kabelberechnung-secret-key-2026")
 
-APP_USER = os.environ.get("APP_USER", "admin")
+APP_USER = os.environ.get("APP_USER", "Benjamin")
 APP_PASS = os.environ.get("APP_PASS", "kabel2026")
 
 TABLES = load_tables()
