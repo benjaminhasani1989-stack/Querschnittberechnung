@@ -164,6 +164,8 @@ def rechnen():
 @app.get("/export/excel")
 @login_required
 def export_excel():
+    from openpyxl.utils import get_column_letter
+
     wb = Workbook()
     ws = wb.active
     ws.title = "Kabelliste"
@@ -209,21 +211,20 @@ def export_excel():
     fill_white = PatternFill("solid", fgColor="FFFFFF")
     fill_yellow = PatternFill("solid", fgColor="FFFF99")
 
-    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=total_cols)
+    # Titelzeile (Zeile 1)
     t_cell = ws.cell(row=1, column=1, value="KABELLISTE HAUPTLEITUNGSSYSTEM")
     t_cell.font = Font(bold=True, size=13, color="FFFFFF")
     t_cell.fill = fill_title
     t_cell.alignment = Alignment(horizontal="left", vertical="center")
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=total_cols)
     ws.row_dimensions[1].height = 24
 
+    # Spaltenköpfe (Zeile 2)
     ws.row_dimensions[2].height = 140
     yellow_cols = set()
 
     for start_c, span, title, is_yellow, width in header_groups:
         end_c = start_c + span - 1
-        if span > 1:
-            ws.merge_cells(start_row=2, start_column=start_c, end_row=2, end_column=end_c)
-
         sub_w = round(width / span, 1)
         for c in range(start_c, end_c + 1):
             if is_yellow:
@@ -238,8 +239,12 @@ def export_excel():
             left_b = medium if c in (1, 2) else (solid if c == start_c else dotted)
             right_b = medium if c in (1, total_cols) else (solid if c == end_c else dotted)
             cell.border = Border(left=left_b, right=right_b, top=medium, bottom=medium)
-            ws.column_dimensions[cell.column_letter].width = sub_w
+            ws.column_dimensions[get_column_letter(c)].width = sub_w
 
+        if span > 1:
+            ws.merge_cells(start_row=2, start_column=start_c, end_row=2, end_column=end_c)
+
+    # Datenzeilen ab Zeile 3
     for row_idx, row in enumerate(get_kliste(), start=3):
         if row.get("kennzeichnung") == MUSTER:
             c = ws.cell(row=row_idx, column=2, value=MUSTER)
@@ -285,9 +290,6 @@ def export_excel():
 
         for start_c, span, val, num_fmt in row_items:
             end_c = start_c + span - 1
-            if span > 1:
-                ws.merge_cells(start_row=row_idx, start_column=start_c, end_row=row_idx, end_column=end_c)
-
             if isinstance(val, dict) and "fehler" in val:
                 val = val["fehler"]
 
@@ -312,6 +314,9 @@ def export_excel():
                 elif val in ("NOT OK", "PRÜFEN!"):
                     cell.font = Font(bold=True, color="DC3545")
 
+            if span > 1:
+                ws.merge_cells(start_row=row_idx, start_column=start_c, end_row=row_idx, end_column=end_c)
+
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
@@ -322,6 +327,7 @@ def export_excel():
         download_name=filename,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
+
 
 
 @app.get("/healthz")
