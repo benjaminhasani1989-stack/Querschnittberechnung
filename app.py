@@ -13,6 +13,7 @@ from typing import Any
 from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 
 from querschnitt.services.calc_engine import CalcInput, evaluate, load_tables
 from querschnitt.services.excel_compat import XlError
@@ -159,7 +160,21 @@ def rechnen():
         return render_template("index.html", opts=options(), v=_format_v(inp, kabel_bez), r=res, kliste=get_kliste(), error=None)
     except ValueError as e:
         return render_template("index.html", opts=options(), v=_format_v(CalcInput(), kabel_bez), r=None, kliste=get_kliste(), error=str(e)), 400
-        
+
+
+@app.post("/api/berechnung")
+@login_required
+def api_berechnung():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(fehler="JSON-Objekt erwartet"), 400
+    try:
+        inp = parse_input(data)
+    except ValueError as e:
+        return jsonify(fehler=str(e)), 400
+    return jsonify(eingabe=inp.__dict__, ergebnis=to_json(evaluate(inp, TABLES)))
+
+
 @app.post("/api/vorschlag")
 @login_required
 def api_vorschlag():
@@ -194,7 +209,6 @@ def api_vorschlag():
     ib = cur_res.get("i_b")
     iz = cur_res.get("i_z")
 
-    # 1. Nennstromregel (IB <= IN <= Iz)
     if cur_res.get("nennstromregel") != "OK":
         if isinstance(ib, (int, float)) and base_inp.i_n < ib:
             felder.add("f_i_n")
@@ -212,7 +226,6 @@ def api_vorschlag():
                 "loesung": "Größeren Querschnitt wählen, Parallelleiter n erhöhen oder bessere Verlegeart/weniger Häufung vorsehen."
             })
 
-    # 2. Auslöseregel Überlast (I2 <= 1,45 * Iz)
     if cur_ar.get("H25") != "OK":
         felder.update(["f_s_index", "f_schutz"])
         diagnose.append({
@@ -221,7 +234,6 @@ def api_vorschlag():
             "loesung": "Querschnitt erhöhen oder Schutzorgan mit kleinerem Prüfstromfaktor wählen."
         })
 
-    # 3. Spannungsfall (IST dU <= Vorgabe dUmax)
     if cur_res.get("du_status") != "OK":
         felder.update(["f_s_index", "f_length", "f_n_par"])
         du_ist = cur_res.get("du")
@@ -232,64 +244,59 @@ def api_vorschlag():
             "loesung": "Größeren Querschnitt wählen, Parallelleiter n erhöhen oder zulässige ΔU-Staffelung prüfen."
         })
 
-    # 4. Schaltstromregel / Abschaltzeit (Ik1p >= Isd / ta <)
     if cur_sr.get("H3") != "OK" or (cur_sr.get("J2") and cur_sr.get("J3") not in (None, "", "OK")):
         felder.update(["f_schutz", "f_s_index", "f_length", "f_z_v"])
         diagnose.append({
-            "regel": "Schaltstromregel / Abschaltbedingung (Ik1p ≥ Isd)",
-            "wo": "Links bei „Überstromschutzeinrichtung (Auslösefaktor)“, „Querschnitt“, „Leitungslänge L“ oder „Netzvorimpedanz Zv“",
-            "loesung": "Schutzorgan mit niedrigerem Auslösestrom (z. B. B- statt C-Charakteristik oder kleineres Isd) wählen, Querschnitt vergrößern oder Zv/Länge prüfen."
-        })
+    "regel": "Schaltstromregel / Abschaltbedingung (Ik1p ≥ Isd)",
+    "wo": "Links bei „Überstromschutzeinrichtung (Auslösefaktor)“, „Querschnitt“, „Leitungslänge L“ oder „Netzvorimpedanz Zv“",
+    "loesung": "Schutzorgan mit niedrigerem Auslösestrom (z. B. B- statt C-Charakteristik oder kleineres Isd) wählen, Querschnitt vergrößern oder Zv/Länge prüfen."
+})
 
-    # Automatische Suche nach einer passenden Kombination (IN, n_par, Querschnitt)
-    norm_in = [6, 10, 13, 16, 20, 25, 32, 35, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600]
-    in_kandidaten = [base_inp.i_n]
-    if isinstance(ib, (int, float)) and base_inp.i_n < ib:
-        passende_in = [x for x in norm_in if x >= ib]
-        if passende_in:
-            in_kandidaten = [passende_in[0]]
+norm_in = [6, 10, 13, 16, 20, 25, 32, 35, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600]
+in_kandidaten = [base_inp.i_n]
 
-    querschnitte = TABLES["querschnitte"]
-    for test_in in in_kandidaten:
-        for test_n in (1, 2, 3, 4):
-            if test_n < base_inp.n_par:
-                continue
-            for idx, q_mm2 in enumerate(querschnitte, start=1):
-                test_kw = dict(base_inp.__dict__)
-                test_kw["i_n"] = test_in
-                test_kw["n_par"] = test_n
-                test_kw["s_index"] = idx
-                res = to_json(evaluate(CalcInput(**test_kw), TABLES))
-                if alle_ok(res):
-                    aenderungen = []
-                    if test_in != base_inp.i_n:
-                        aenderungen.append(f"IN = {test_in:g} A")
-                    if test_n != base_inp.n_par:
-                        aenderungen.append(f"n = {test_n} Parallelleiter")
-                    if idx != base_inp.s_index:
-                        aenderungen.append(f"Querschnitt = {q_mm2} mm²")
+if isinstance(ib, (int, float)) and base_inp.i_n < ib:
+    passende_in = [x for x in norm_in if x >= ib]
+    if passende_in:
+        in_kandidaten = [passende_in[0]]
 
-                    return jsonify(
-                        status="loesung_gefunden",
-                        diagnose=diagnose,
-                        felder=list(felder),
-                        aenderungen=aenderungen,
-                        werte={"i_n": test_in, "n_par": test_n, "s_index": idx},
-                    )
+querschnitte = TABLES["querschnitte"]
 
-    return jsonify(
-        status="keine_auto_loesung",
-        diagnose=diagnose,
-        felder=list(felder),
-        hinweis="Durch Querschnitt oder Parallelleiter allein lässt sich das NOT OK nicht beheben – bitte das Schutzorgan (kleineres Isd / Charakteristik) oder die Netzvorimpedanz Zv anpassen."
-    )
+for test_in in in_kandidaten:
+    for test_n in (1, 2, 3, 4):
+        if test_n < base_inp.n_par:
+            continue
+        for idx, q_mm2 in enumerate(querschnitte, start=1):
+            test_kw = dict(base_inp.__dict__)
+            test_kw["i_n"] = test_in
+            test_kw["n_par"] = test_n
+            test_kw["s_index"] = idx
+            res = to_json(evaluate(CalcInput(**test_kw), TABLES))
+            if alle_ok(res):
+                aenderungen = []
+                if test_in != base_inp.i_n:
+                    aenderungen.append(f"IN = {test_in:g} A")
+                if test_n != base_inp.n_par:
+                    aenderungen.append(f"n = {test_n} Parallelleiter")
+                if idx != base_inp.s_index:
+                    aenderungen.append(f"Querschnitt = {q_mm2} mm²")
+                return jsonify(
+                    status="loesung_gefunden",
+                    diagnose=diagnose,
+                    felder=list(felder),
+                    aenderungen=aenderungen,
+                    werte={"i_n": test_in, "n_par": test_n, "s_index": idx},
+                )
 
-
+return jsonify(
+    status="keine_auto_loesung",
+    diagnose=diagnose,
+    felder=list(felder),
+    hinweis="Durch Querschnitt oder Parallelleiter allein lässt sich das NOT OK nicht beheben – bitte das Schutzorgan (kleineres Isd / Charakteristik) oder die Netzvorimpedanz Zv anpassen."
+)
 @app.get("/export/excel")
 @login_required
 def export_excel():
-    from openpyxl.utils import get_column_letter
-
     wb = Workbook()
     ws = wb.active
     ws.title = "Kabelliste"
@@ -335,7 +342,6 @@ def export_excel():
     fill_white = PatternFill("solid", fgColor="FFFFFF")
     fill_yellow = PatternFill("solid", fgColor="FFFF99")
 
-    # Titelzeile (Zeile 1)
     t_cell = ws.cell(row=1, column=1, value="KABELLISTE HAUPTLEITUNGSSYSTEM")
     t_cell.font = Font(bold=True, size=13, color="FFFFFF")
     t_cell.fill = fill_title
@@ -343,7 +349,6 @@ def export_excel():
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=total_cols)
     ws.row_dimensions[1].height = 24
 
-    # Spaltenköpfe (Zeile 2)
     ws.row_dimensions[2].height = 140
     yellow_cols = set()
 
@@ -368,7 +373,6 @@ def export_excel():
         if span > 1:
             ws.merge_cells(start_row=2, start_column=start_c, end_row=2, end_column=end_c)
 
-    # Datenzeilen ab Zeile 3
     for row_idx, row in enumerate(get_kliste(), start=3):
         if row.get("kennzeichnung") == MUSTER:
             c = ws.cell(row=row_idx, column=2, value=MUSTER)
@@ -451,7 +455,6 @@ def export_excel():
         download_name=filename,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-
 
 
 @app.get("/healthz")
