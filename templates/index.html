@@ -110,11 +110,12 @@
             <tr><td class="lbl-purple">Netzvorimpedanz<br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td><td class="unit-cell">Z<sub>V</sub> / [Ω]</td><td>{{ num('z_v') }}</td><td class="hint-red"><u>übliche Werte:</u><br>0,02 Ω ab Übergabe US-Trafoausgang<br>0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23</td></tr>
 
             <tr>
-            <tr>
+<tr>
   <td colspan="4" style="padding:4px 6px;">
     <div id="advisor-box" class="advisor-box" style="display:none;"></div>
   </td>
 </tr>
+
 <tr>
   <td colspan="4" style="padding:5px;">
                 <div class="btn-row">
@@ -484,7 +485,6 @@
       document.getElementById('r_ar_h24').textContent = fmt(r.ausloeseregel.H24);
       document.getElementById('r_ar_i24').textContent = fmt(r.ausloeseregel.I24);
       setStatus(document.getElementById('r_ar_h25'), r.ausloeseregel.H25);
-
       await updateAdvisor(payload);
     } catch (e) {}
   }
