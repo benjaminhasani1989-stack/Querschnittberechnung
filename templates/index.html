@@ -51,11 +51,7 @@
     .va-preview { margin-top: 6px; padding: 6px; background: #f8fafc; border: 1px solid #bfbfbf; border-radius: 3px; display: flex; align-items: center; gap: 10px; }
     .va-preview img { max-height: 85px; width: auto; border: 1px solid #adb5bd; background: #fff; display: block; }
     .va-preview-label { font-size: 11.5px; color: #1f4e78; font-weight: 600; line-height: 1.35; }
-    .field-error-highlight {
-      border: 2px solid #dc3545 !important;
-      background-color: #fff5f5 !important;
-}
-
+    .field-error-highlight { border: 2px solid #dc3545 !important; background-color: #fff5f5 !important; }
     .advisor-box { margin-top: 4px; padding: 8px 10px; border-radius: 4px; font-size: 12px; line-height: 1.4; }
     .advisor-ok { background: #d1e7dd; border: 1px solid #198754; color: #0f5132; font-weight: 700; }
     .advisor-fix { background: #fff3cd; border: 1px solid #ffca2c; color: #664d03; }
@@ -65,6 +61,7 @@
     .diag-where { color: #002060; font-weight: 700; }
     .btn-apply-all { margin-top: 6px; padding: 5px 10px; background-color: #198754; color: #fff; border: 1px solid #146c43; border-radius: 3px; font-weight: 700; font-size: 12px; cursor: pointer; }
     .btn-apply-all:hover { background-color: #157347; }
+
   </style>
 </head>
 <body>
@@ -516,14 +513,6 @@
     updateVerlegeartBild();
   }
 
-  form.querySelectorAll('input, select').forEach(el => {
-    el.addEventListener('change', liveCalc);
-    el.addEventListener('input', () => {
-      clearTimeout(timer);
-      timer = setTimeout(liveCalc, 200);
-    });
-  });
-
   const btnZgZv = document.getElementById('btn-zg-to-zv');
   if (btnZgZv) {
     btnZgZv.addEventListener('click', () => {
@@ -535,7 +524,16 @@
     });
   }
 
+  form.querySelectorAll('input, select').forEach(el => {
+    el.addEventListener('change', liveCalc);
+    el.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(liveCalc, 200);
+    });
+  });
+
+  liveCalc();
+})();
 </script>
 </body>
 </html>
-
