@@ -366,10 +366,12 @@
       if (!resV.ok) return;
       const sug = await resV.json();
 
-      (sug.felder || []).forEach(fid => {
-        const el = document.getElementById(fid);
-        if (el) el.classList.add('field-error-highlight');
-      });
+      if (Array.isArray(sug.felder)) {
+        sug.felder.forEach(fid => {
+          const el = document.getElementById(fid);
+          if (el) el.classList.add('field-error-highlight');
+        });
+      }
 
       if (sug.status === 'alle_ok') {
         advBox.className = 'advisor-box advisor-ok';
@@ -377,12 +379,14 @@
         advBox.style.display = 'block';
       } else if (sug.status === 'loesung_gefunden' || sug.status === 'keine_auto_loesung') {
         let diagHtml = '<ul class="diag-list">';
-        (sug.diagnose || []).forEach(d => {
-          diagHtml +=
-            '<li><strong>' + d.regel + '</strong><br>' +
-            '<span class="diag-where">Wo schauen:</span> ' + d.wo + '<br>' +
-            '<span>Behebung:</span> ' + d.loesung + '</li>';
-        });
+        if (Array.isArray(sug.diagnose)) {
+          sug.diagnose.forEach(d => {
+            diagHtml +=
+              '<li><strong>' + d.regel + '</strong><br>' +
+              '<span class="diag-where">Wo schauen:</span> ' + d.wo + '<br>' +
+              '<span>Behebung:</span> ' + d.loesung + '</li>';
+          });
+        }
         diagHtml += '</ul>';
 
         if (sug.status === 'loesung_gefunden') {
@@ -507,3 +511,4 @@
 </script>
 </body>
 </html>
+
