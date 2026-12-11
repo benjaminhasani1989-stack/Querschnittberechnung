@@ -4,6 +4,70 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kabelberechnung</title>
+      .info-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      margin-left: 5px;
+      background-color: #1f4e78;
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .info-btn:hover { background-color: #0d6efd; transform: scale(1.1); }
+
+    .help-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 9999;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .help-modal.open { display: flex; }
+    .help-box {
+      background: #fff;
+      border: 2px solid #1f4e78;
+      border-radius: 5px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      overflow: hidden;
+    }
+    .help-head {
+      background: #1f4e78;
+      color: #fff;
+      padding: 9px 14px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .help-close {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .help-body {
+      padding: 14px 16px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #212529;
+    }
+
   <style>
     * { box-sizing: border-box; }
     body { background-color: #f4f6f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 13px; margin: 0; padding: 16px; color: #212529; }
@@ -80,24 +144,23 @@
     <div class="main-grid">
       <div>
         <table class="excel-table">
-          <tbody>
-            <tr><td class="lbl-purple">Kabelkennzeichnung:</td><td colspan="3"><input id="f_kabel_bez" name="kabel_bez" value="{{ v.get('kabel_bez', 'Trafo->ZV') }}" type="text" class="bold"></td></tr>
-            <tr><td class="lbl-purple">Art der Verteilung:</td><td colspan="3">{{ sel('verteilung') }}</td></tr>
-            <tr><td class="lbl-purple">Vorgabe ΔU<sub>Max</sub>:</td><td class="unit-cell">ΔU<sub>MAX</sub> / [%]</td><td style="width: 18%;">{{ num('du_max') }}</td><td class="hint-red"><u>Vorschlag Staffelung Spannungsfall:</u><br>1,00 % ΔU Vorzähler Übergabe - GHV-AV<br>2,50 % ΔU Nachzähler - GHV - Uv<br>0,50 % ΔU Uv - letztes Betriebsgerät</td></tr>
-            <tr><td class="lbl-purple">Nennspannung:</td><td class="unit-cell">U<sub>N</sub> / [V]</td><td>{{ num('u_n') }}</td><td>{{ sel('system') }}</td></tr>
-            <tr><td class="lbl-purple">Nennleistung:</td><td class="unit-cell">P<sub>N</sub> / [kW]</td><td>{{ num('p_n') }}</td><td>{{ sel('motor') }}</td></tr>
-            <tr><td class="lbl-purple">Wirkungsgrad:</td><td class="unit-cell">η</td><td>{{ num('eta') }}</td><td>{{ sel('leitungsart') }}</td></tr>
-            <tr><td class="lbl-purple">Leistungsfaktor:</td><td class="unit-cell">cos φ</td><td>{{ num('cos_phi') }}</td><td></td></tr>
-            <tr><td class="lbl-purple">Nennstrom Überstrom-schutzeinrichtung:</td><td class="unit-cell">I<sub>N</sub> / [A]</td><td>{{ num('i_n') }}</td><td>{{ sel('schutz') }}</td></tr>
-            <tr><td class="lbl-purple">Querschnitt Aussenleiter:<br><span style="font-weight:400;font-size:11px;">(einfache Strecke 1 x S):</span></td><td colspan="2">{{ sel('s_index') }}</td><td><div class="flex-2">{{ sel('n_loaded') }}{{ sel('material') }}</div></td></tr>
-            <tr><td class="lbl-purple">n x Anzahl Strecken Parallelleiter:</td><td class="unit-cell">n / [ST]</td><td colspan="2">{{ num('n_par') }}</td></tr>
-            <tr><td class="lbl-purple">einfache Leitungslänge:</td><td class="unit-cell">L / [m]</td><td colspan="2">{{ num('length') }}</td></tr>
-            <tr><td class="lbl-purple">Schutzleiterquerschnitt und Wahl Leiterisolierung:</td><td colspan="2">{{ sel('pe_wahl') }}</td><td>{{ sel('leitertemp') }}</td></tr>
-            <tr><td class="lbl-purple">ört. Umgebungs-temperatur:</td><td class="unit-cell">[°C]</td><td colspan="2">{{ num('t_amb') }}</td></tr>
-            <tr><td class="lbl-purple">Anteil Oberschwingungsstrom (3.Ord.) % Außenleiterstrom:</td><td colspan="3">{{ sel('oberschwingung') }}</td></tr>
-            <tr><td class="lbl-purple">Beeinflussung Häufung:</td><td colspan="2">{{ num('haeufung_anzahl') }}</td><td>{{ sel('haeufung_typ') }}</td></tr>
+            <tr><td class="lbl-purple">Kabelkennzeichnung <button type="button" class="info-btn" data-help="kabel_bez">i</button>:</td><td colspan="3"><input id="f_kabel_bez" name="kabel_bez" value="{{ v.get('kabel_bez', 'Trafo->ZV') }}" type="text" class="bold"></td></tr>
+            <tr><td class="lbl-purple">Art der Verteilung <button type="button" class="info-btn" data-help="verteilung">i</button>:</td><td colspan="3">{{ sel('verteilung') }}</td></tr>
+            <tr><td class="lbl-purple">Vorgabe ΔU<sub>Max</sub> <button type="button" class="info-btn" data-help="du_max">i</button>:</td><td class="unit-cell">ΔU<sub>MAX</sub> / [%]</td><td style="width: 18%;">{{ num('du_max') }}</td><td class="hint-red"><u>Vorschlag Staffelung Spannungsfall:</u><br>1,00 % ΔU Vorzähler Übergabe - GHV-AV<br>2,50 % ΔU Nachzähler - GHV - Uv<br>0,50 % ΔU Uv - letztes Betriebsgerät</td></tr>
+            <tr><td class="lbl-purple">Nennspannung <button type="button" class="info-btn" data-help="u_n">i</button>:</td><td class="unit-cell">U<sub>N</sub> / [V]</td><td>{{ num('u_n') }}</td><td>{{ sel('system') }}</td></tr>
+            <tr><td class="lbl-purple">Nennleistung <button type="button" class="info-btn" data-help="p_n">i</button>:</td><td class="unit-cell">P<sub>N</sub> / [kW]</td><td>{{ num('p_n') }}</td><td>{{ sel('motor') }}</td></tr>
+            <tr><td class="lbl-purple">Wirkungsgrad <button type="button" class="info-btn" data-help="eta">i</button>:</td><td class="unit-cell">η</td><td>{{ num('eta') }}</td><td>{{ sel('leitungsart') }}</td></tr>
+            <tr><td class="lbl-purple">Leistungsfaktor <button type="button" class="info-btn" data-help="cos_phi">i</button>:</td><td class="unit-cell">cos φ</td><td>{{ num('cos_phi') }}</td><td></td></tr>
+            <tr><td class="lbl-purple">Nennstrom Überstrom-schutzeinrichtung <button type="button" class="info-btn" data-help="i_n">i</button>:</td><td class="unit-cell">I<sub>N</sub> / [A]</td><td>{{ num('i_n') }}</td><td>{{ sel('schutz') }}</td></tr>
+            <tr><td class="lbl-purple">Querschnitt Aussenleiter <button type="button" class="info-btn" data-help="s_index">i</button>:<br><span style="font-weight:400;font-size:11px;">(einfache Strecke 1 x S):</span></td><td colspan="2">{{ sel('s_index') }}</td><td><div class="flex-2">{{ sel('n_loaded') }}{{ sel('material') }}</div></td></tr>
+            <tr><td class="lbl-purple">n x Anzahl Strecken Parallelleiter <button type="button" class="info-btn" data-help="n_par">i</button>:</td><td class="unit-cell">n / [ST]</td><td colspan="2">{{ num('n_par') }}</td></tr>
+            <tr><td class="lbl-purple">einfache Leitungslänge <button type="button" class="info-btn" data-help="length">i</button>:</td><td class="unit-cell">L / [m]</td><td colspan="2">{{ num('length') }}</td></tr>
+            <tr><td class="lbl-purple">Schutzleiterquerschnitt und Wahl Leiterisolierung <button type="button" class="info-btn" data-help="pe_wahl">i</button>:</td><td colspan="2">{{ sel('pe_wahl') }}</td><td>{{ sel('leitertemp') }}</td></tr>
+            <tr><td class="lbl-purple">ört. Umgebungs-temperatur <button type="button" class="info-btn" data-help="t_amb">i</button>:</td><td class="unit-cell">[°C]</td><td colspan="2">{{ num('t_amb') }}</td></tr>
+            <tr><td class="lbl-purple">Anteil Oberschwingungsstrom (3.Ord.) % Außenleiterstrom <button type="button" class="info-btn" data-help="oberschwingung">i</button>:</td><td colspan="3">{{ sel('oberschwingung') }}</td></tr>
+            <tr><td class="lbl-purple">Beeinflussung Häufung <button type="button" class="info-btn" data-help="haeufung">i</button>:</td><td colspan="2">{{ num('haeufung_anzahl') }}</td><td>{{ sel('haeufung_typ') }}</td></tr>
             <tr>
-              <td class="lbl-purple">Referenzverlegeart Leitungsanlage:</td>
+              <td class="lbl-purple">Referenzverlegeart Leitungsanlage <button type="button" class="info-btn" data-help="verlegeart">i</button>:</td>
               <td colspan="3">
                 {{ sel('verlegeart') }}
                 <div id="va-preview-box" class="va-preview" style="display:none;">
@@ -106,7 +169,7 @@
                 </div>
               </td>
             </tr>
-            <tr><td class="lbl-purple">Netzvorimpedanz<br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td><td class="unit-cell">Z<sub>V</sub> / [Ω]</td><td>{{ num('z_v') }}</td><td class="hint-red"><u>übliche Werte:</u><br>0,02 Ω ab Übergabe US-Trafoausgang<br>0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23</td></tr>
+            <tr><td class="lbl-purple">Netzvorimpedanz <button type="button" class="info-btn" data-help="z_v">i</button><br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td><td class="unit-cell">Z<sub>V</sub> / [Ω]</td><td>{{ num('z_v') }}</td><td class="hint-red"><u>übliche Werte:</u><br>0,02 Ω ab Übergabe US-Trafoausgang<br>0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23</td></tr>
 
                   <tr>
               <td colspan="4" style="padding:4px 6px;">
@@ -542,6 +605,104 @@
   liveCalc();
 })();
 </script>
+  <div id="help-modal" class="help-modal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="help-box">
+    <div class="help-head">
+      <span id="help-title">Information</span>
+      <button type="button" class="help-close" onclick="document.getElementById('help-modal').classList.remove('open')">&times;</button>
+    </div>
+    <div id="help-body" class="help-body"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const HELP_TEXTS = {
+    kabel_bez: {
+      title: "Kabelkennzeichnung",
+      text: "Eindeutige Bezeichnung der Teilstrecke für die Kabelliste und die Montage auf der Baustelle (z. B. <strong>Trafo → GHV</strong> oder <strong>UV1 → Steckdose 1</strong>)."
+    },
+    verteilung: {
+      title: "Art der Verteilung / Netzform",
+      text: "Legt das Verteilungsnetz und die geforderte maximale Abschaltzeit im Fehlerfall nach <strong>ÖVE/ÖNORM E 8101</strong> fest (z. B. 0,4 s für Endstromkreise bis 63 A im TN-Netz oder 5 s für Verteilerstromkreise)."
+    },
+    du_max: {
+      title: "Vorgabe maximaler Spannungsfall (ΔUmax)",
+      text: "Maximal zulässiger Spannungsabfall auf dieser Teilstrecke in Prozent der Nennspannung.<br><br><strong>Richtwerte nach ÖVE/ÖNORM E 8101:</strong><br>• Gesamtanlage ab Übergabe bis zum letzten Verbraucher: max. <strong>4,0 %</strong><br>• Typische Aufteilung: 1,0 % (Vorzähler/GHV) + 2,5 % (GHV → UV) + 0,5 % (UV → Endgerät)."
+    },
+    u_n: {
+      title: "Nennspannung (UN) & Spannungssystem",
+      text: "Betriebsspannung der Anlage: <strong>400 V</strong> bei Drehstrom (3-phasig, L1/L2/L3) oder <strong>230 V</strong> bei Wechselstrom (1-phasig, L/N)."
+    },
+    p_n: {
+      title: "Nennleistung (PN) & Motorzuleitung",
+      text: "Anschlussleistung des Verbrauchers bzw. der Verteilung in <strong>kW</strong>. Daraus berechnet das Programm den Betriebsstrom <strong>IB</strong>.<br><br><strong>Motorzuleitung:</strong> Bei Motoren wird der höhere Anlaufstrom berücksichtigt."
+    },
+    eta: {
+      title: "Wirkungsgrad (η) & Leitungsart",
+      text: "Verhältnis von abgegebener zu aufgenommener Leistung (0 bis 1,0).<br>• Bei rein ohmschen Verbrauchern / Verteilern: <strong>1,0</strong><br>• Bei Elektromotoren: Typenschildwert (meist <strong>0,85 – 0,95</strong>).<br><br>Rechts wählst du zwischen <strong>Kabel/Leitungen</strong>, <strong>Freileitung</strong> oder <strong>Stromschiene</strong> (bestimmt den Blindwiderstand X)."
+    },
+    cos_phi: {
+      title: "Leistungsfaktor (cos φ)",
+      text: "Verhältnis von Wirkleistung zu Scheinleistung (0 bis 1,0).<br>• Rein ohmsche Last (Heizung, Glühlampe): <strong>1,0</strong><br>• Typische Mischlast / Gebäudeinstallation: <strong>0,90 – 0,95</strong><br>• Asynchronmotoren: Typenschildwert (meist <strong>0,80 – 0,88</strong>)."
+    },
+    i_n: {
+      title: "Nennstrom Überstromschutzeinrichtung (IN) & Schutzorgan",
+      text: "Nennstrom der Sicherung oder des Leistungsschalters in Ampere (muss mindestens so groß sein wie der Betriebsstrom: <strong>IB ≤ IN ≤ Iz</strong>).<br><br>Rechts wählst du die Auslösecharakteristik (z. B. <strong>B</strong>, <strong>C</strong>, <strong>D</strong>, <strong>gG</strong> oder Leistungsschalter <strong>Isd</strong>) – diese bestimmt den nötigen Kurzschlussstrom für die Schnellabschaltung."
+    },
+    s_index: {
+      title: "Querschnitt Außenleiter, belastete Adern & Material",
+      text: "Leiterquerschnitt in <strong>mm²</strong> pro Einzelleiter.<br>• <strong>Belastete Leiter:</strong> 3 bei Drehstrom (symmetrisch), 2 bei Wechselstrom.<br>• <strong>Material:</strong> Kupfer (CU) hat eine höhere Strombelastbarkeit und geringeren Spannungsfall als Aluminium (AL)."
+    },
+    n_par: {
+      title: "Anzahl Strecken Parallelleiter (n)",
+      text: "Anzahl der parallel geschalteten, baugleichen Kabel pro Phase (Standard: <strong>1</strong>). Bei großen Leistungen (z. B. 2 × 150 mm² statt 1 × 300 mm²) teilt sich der Strom auf alle Parallelkabel auf."
+    },
+    length: {
+      title: "Einfache Leitungslänge (L)",
+      text: "Tatsächliche Trassenlänge des Kabels vom Schutzorgan bis zum Verbraucher bzw. nächsten Verteiler in <strong>Metern</strong> (Hin- und Rückleiter werden automatisch berücksichtigt)."
+    },
+    pe_wahl: {
+      title: "Schutzleiterquerschnitt (PE) & Leiterisolierung",
+      text: "• <strong>VOLL:</strong> Schutzleiter hat denselben Querschnitt wie der Außenleiter (Standard bis 16 mm² CU).<br>• <strong>REDUZIERT:</strong> Halber Querschnitt ab 25 mm² bzw. 35 mm² (z. B. 3×95+50 mm²).<br><br>Rechts wählst du die maximal zulässige Betriebstemperatur der Isolierung (<strong>70 °C</strong> für PVC wie NYM/NYY oder <strong>90 °C</strong> für VPE/XLPE wie N2XH/E30)."
+    },
+    t_amb: {
+      title: "Örtliche Umgebungstemperatur",
+      text: "Maximale Umgebungstemperatur am Verlegeort in <strong>°C</strong> (Norm-Referenzwert in Luft ist <strong>30 °C</strong>, im Erdreich <strong>20 °C</strong>). Höhere Temperaturen verringern die Strombelastbarkeit (Faktor <strong>f1</strong>)."
+    },
+    oberschwingung: {
+      title: "Anteil Oberschwingungsstrom (3. Ordnung)",
+      text: "Berücksichtigt zusätzliche Erwärmung des Neutralleiters (N) durch elektronische Verbraucher (LED-Treiber, Schaltnetzteile, Frequenzumrichter). Bei > 15 % wird der Reduktionsfaktor <strong>f3</strong> aktiv."
+    },
+    haeufung: {
+      title: "Beeinflussung durch Häufung",
+      text: "Anzahl der direkt nebeneinander oder gebündelt verlegten Stromkreise. Wenn mehrere Kabel zusammenliegen, können sie weniger Wärme abgeben – der Reduktionsfaktor <strong>f4</strong> sinkt."
+    },
+    verlegeart: {
+      title: "Referenzverlegeart der Leitungsanlage",
+      text: "Art der Montage nach ÖVE/ÖNORM E 8101 (z. B. <strong>A1/A2</strong> in wärmegedämmter Wand, <strong>B1/B2</strong> im Rohr/Kanal, <strong>C</strong> direkt auf Wand/unter Putz, <strong>E/F/G</strong> frei auf Kabelpritsche). Bestimmt die Grund-Strombelastbarkeit <strong>Ir</strong>."
+    },
+    z_v: {
+      title: "Netzvorimpedanz (ZV)",
+      text: "Gesamte Schleifenimpedanz des vorgelagerten Netzes bis zum Anfang dieser Leitung in <strong>Ohm (Ω)</strong>.<br>• Direkt ab Trafo: ca. <strong>0,02 Ω</strong><br>• Hausanschluss / Netzbetreiber (Wien Energie): typisch <strong>0,50 – 0,60 Ω</strong><br>• Nach Unterverteiler: entspricht dem Wert <strong>Zg</strong> der vorgeschalteten Zuleitung."
+    }
+  };
+
+  document.querySelectorAll('.info-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const key = btn.getAttribute('data-help');
+      const info = HELP_TEXTS[key];
+      if (!info) return;
+      document.getElementById('help-title').textContent = info.title;
+      document.getElementById('help-body').innerHTML = info.text;
+      document.getElementById('help-modal').classList.add('open');
+    });
+  });
+})();
+</script>
+
 </body>
 </html>
 
