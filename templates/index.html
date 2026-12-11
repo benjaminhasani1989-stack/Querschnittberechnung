@@ -230,26 +230,30 @@
               <td id="r_nr_in">{{ ('%.2f'|format(v['i_n']|float)).replace('.',',') }}</td>
               <td id="r_nr_iz">{{ show(r.i_z) if r else '-' }}</td>
             </tr>
-            <tr class="center">
-              <td colspan="3" id="r_nennstromregel" class="{{ 'ok' if r and r.nennstromregel=='OK' else 'nok' }}">{{ (r.nennstromregel if r.nennstromregel is string else show(r.nennstromregel)) if r else '-' }}</td>
-            </tr>
-            <tr>
-              <td rowspan="3" class="lbl-blue">Auslöseregel:</td>
-              <td class="unit-cell">I<sub>2</sub> ≤</td>
-              <td colspan="2" class="unit-cell">1,45 × I<sub>z</sub></td>
-            </tr>
-            <tr class="center bold num">
-              <td id="r_ar_h24">{{ show(ar.get('H24', '-')) }}</td>
-              <td colspan="2" id="r_ar_i24">{{ show(ar.get('I24', '-')) }}</td>
-            </tr>
-            <tr class="center">
+                 <tr class="center">
               <td colspan="3" id="r_ar_h25" class="{{ 'ok' if ar.get('H25')=='OK' else 'nok' }}">{{ show(ar.get('H25', '-')) }}</td>
             </tr>
           </tbody>
         </table>
+
+        <div style="margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 2px solid #8c8c8c; border-radius: 3px; font-size: 12px; line-height: 1.4;">
+          <div style="font-weight: 700; color: #1f4e78; margin-bottom: 4px;">
+            ℹ️ Info: Strang-Übernahme (Verteiler-Kaskade Z<sub>g</sub> → Z<sub>V</sub>)
+          </div>
+          <div style="color: #333; margin-bottom: 8px;">
+            Die am Ende dieser Teilstrecke berechnete Schleifenimpedanz
+            <strong id="info-zg-val" style="color: #002060;">{{ show(r.z_g) if r else '-' }} Ω</strong>
+            ist gleichzeitig die <strong>Netzvorimpedanz Z<sub>V</sub></strong> für die nächste nachfolgende Teilstrecke (z. B. UV → Endverbraucher).
+          </div>
+          <button type="button" id="btn-zg-to-zv" class="excel-btn primary" style="width: 100%; padding: 6px 10px;">
+            ↓ Z<sub>g</sub> (<span id="btn-zg-val">{{ show(r.z_g) if r else '-' }}</span> Ω) als neues Z<sub>V</sub> übernehmen
+          </button>
+        </div>
+
       </div>
     </div>
   </form>
+
 
   <div class="export-bar">
     <h2>KABELLISTE HAUPTLEITUNGSSYSTEM</h2>
@@ -456,6 +460,9 @@
       setStatus(document.getElementById('r_du_status'), r.du_status);
 
       document.getElementById('r_z_g').textContent = fmt(r.z_g);
+      if (document.getElementById('info-zg-val')) document.getElementById('info-zg-val').textContent = fmt(r.z_g) + ' Ω';
+      if (document.getElementById('btn-zg-val')) document.getElementById('btn-zg-val').textContent = fmt(r.z_g);
+
       document.getElementById('r_p_zu').textContent = fmt(r.p_zu) + ' kW';
       document.getElementById('r_s_n').textContent = fmt(r.s_n) + ' kVA';
       document.getElementById('r_pe_text').textContent = fmt(r.pe_text);
@@ -516,8 +523,17 @@
     });
   });
 
-  liveCalc();
-})();
+  const btnZgZv = document.getElementById('btn-zg-to-zv');
+  if (btnZgZv) {
+    btnZgZv.addEventListener('click', () => {
+      const zgTxt = document.getElementById('r_z_g').textContent.trim();
+      if (zgTxt && zgTxt !== '-' && !zgTxt.startsWith('#')) {
+        document.getElementById('f_z_v').value = zgTxt;
+        liveCalc();
+      }
+    });
+  }
+
 </script>
 </body>
 </html>
