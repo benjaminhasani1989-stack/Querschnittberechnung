@@ -5,7 +5,7 @@ import hmac
 import io
 import logging
 import os
-from dataclasses import fields
+from dataclasses import fields, replace
 from datetime import datetime
 from functools import wraps
 from typing import Any
@@ -25,7 +25,7 @@ log = logging.getLogger("querschnitt")
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "kabelberechnung-secret-key-2026")
 
-APP_USER = os.environ.get("APP_USER", "Benjamin")
+APP_USER = os.environ.get("APP_USER", "admin")
 APP_PASS = os.environ.get("APP_PASS", "kabel2026")
 
 TABLES = load_tables()
@@ -147,40 +147,19 @@ def rechnen():
     if action == "reset":
         session["kabelliste"] = zuruecksetzen()
         session.modified = True
-    elif action.startswith("delete_"):
-        idx = int(action.split("_")[1])
-        liste = get_kliste()
-        if 0 <= idx < len(liste):
-            liste.pop(idx)
-            session["kabelliste"] = liste if liste else zuruecksetzen()
-            session.modified = True
-    elif action.startswith("load_"):
-        idx = int(action.split("_")[1])
-        liste = get_kliste()
-        if 0 <= idx < len(liste) and isinstance(liste[idx], dict) and "_raw_input" in liste[idx]:
-            saved = liste[idx]["_raw_input"]
-            inp = CalcInput(**{k: v for k, v in saved.items() if k in {f.name for f in fields(CalcInput)}})
-            bez = saved.get("kabel_bez", kabel_bez)
-            res = to_json(evaluate(inp, TABLES))
-            return render_template("index.html", opts=options(), v=_format_v(inp, bez), r=res, kliste=get_kliste(), error=None)
 
     try:
         inp = parse_input(request.form)
         if action == "add":
             aktuelle_liste = get_kliste()
-            neue_liste = to_json(uebernahme(aktuelle_liste, kabel_bez, inp))
-            if neue_liste:
-                raw_copy = dict(inp.__dict__)
-                raw_copy["kabel_bez"] = kabel_bez
-                neue_liste[-1]["_raw_input"] = raw_copy
-            session["kabelliste"] = neue_liste
+            neue_liste = uebernahme(aktuelle_liste, kabel_bez, inp)
+            session["kabelliste"] = to_json(neue_liste)
             session.modified = True
 
         res = to_json(evaluate(inp, TABLES))
         return render_template("index.html", opts=options(), v=_format_v(inp, kabel_bez), r=res, kliste=get_kliste(), error=None)
     except ValueError as e:
         return render_template("index.html", opts=options(), v=_format_v(CalcInput(), kabel_bez), r=None, kliste=get_kliste(), error=str(e)), 400
-
 
 
 @app.post("/api/berechnung")
@@ -199,8 +178,6 @@ def api_berechnung():
 @app.post("/api/vorschlag")
 @login_required
 def api_vorschlag():
-    from dataclasses import replace
-
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify(fehler="JSON-Objekt erwartet"), 400
@@ -268,20 +245,12 @@ def api_vorschlag():
         })
 
     if cur_sr.get("H3") != "OK" or (cur_sr.get("J2") and cur_sr.get("J3") not in (None, "", "OK")):
-            q_aktuell = TABLES["querschnitte"][base_inp.s_index - 1]
-    if base_inp.i_n <= 63 and q_aktuell > 25 and base_inp.n_par == 1:
-        diagnose.append({
-            "regel": f"Montage-Hinweis: Klemmbereich prüfen ({q_aktuell:g} mm² bei IN = {base_inp.i_n:g} A)",
-            "wo": "Links bei „Querschnitt“ und „Nennstrom IN“",
-            "loesung": "Kabel über 25 mm² passen oft nicht direkt in Standard-LS-Schalter ≤ 63 A (Reihenklemmen / Adapter vorsehen)."
-        })
-
         felder.update(["f_schutz", "f_s_index", "f_length", "f_z_v"])
         diagnose.append({
-            "regel": "Schaltstromregel / Abschaltbedingung (Ik1p ≥ Isd)",
-            "wo": "Links bei „Überstromschutzeinrichtung (Auslösefaktor)“, „Querschnitt“, „Leitungslänge L“ oder „Netzvorimpedanz Zv“",
-            "loesung": "Schutzorgan mit niedrigerem Auslösestrom (z. B. B- statt C-Charakteristik oder kleineres Isd) wählen, Querschnitt vergrößern oder Zv/Länge prüfen."
-        })
+                      "regel": "Schaltstromregel / Abschaltbedingung (Ik1p ≥ Isd)",
+        "wo": "Links bei „Überstromschutzeinrichtung (Auslösefaktor)“, „Querschnitt“, „Leitungslänge L“ oder „Netzvorimpedanz Zv“",
+        "loesung": "Schutzorgan mit niedrigerem Auslösestrom (z. B. B- statt C-Charakteristik oder kleineres Isd) wählen, Querschnitt vergrößern oder Zv/Länge prüfen."
+    })
 
     norm_in = [6, 10, 13, 16, 20, 25, 32, 35, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600]
     in_kandidaten = [base_inp.i_n]
@@ -340,6 +309,7 @@ def api_vorschlag():
         hinweis="Durch Querschnitt, Parallelleiter oder Schutzorgan allein lässt sich das NOT OK nicht beheben – bitte die Netzvorimpedanz Zv oder Leitungslänge L prüfen."
     )
 
+
 @app.get("/export/excel")
 @login_required
 def export_excel():
@@ -378,7 +348,6 @@ def export_excel():
         (37, 2, "zugeführte Leistung:", False, 11),
         (39, 1, "PRÜFANMERKUNG", False, 18),
     ]
-
     total_cols = 39
     solid = Side(border_style="thin", color="000000")
     medium = Side(border_style="medium", color="000000")
