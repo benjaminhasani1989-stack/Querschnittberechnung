@@ -120,12 +120,12 @@
                   <button type="submit" name="action" value="add" class="excel-btn primary">in Kabelliste übernehmen</button>
                   <button type="submit" name="action" value="reset" class="excel-btn">Kabelliste rückstellen</button>
                 </div>
-              </td>
-            </tr>
+              </tr>
           </tbody>
         </table>
       </div>
 
+      <div>
         {% set sr = r.schaltregel if (r and r.schaltregel is mapping) else {} %}
         {% set ar = r.ausloeseregel if (r and r.ausloeseregel is mapping) else {} %}
         {% set j3_val = sr.get('J3') or ('OK' if sr.get('J2') else '') %}
@@ -236,12 +236,13 @@
               <td id="r_ar_h24">{{ show(ar.get('H24', '-')) }}</td>
               <td colspan="2" id="r_ar_i24">{{ show(ar.get('I24', '-')) }}</td>
             </tr>
-            <tr class="center">
+              <tr class="center">
               <td colspan="3" id="r_ar_h25" class="{{ 'ok' if ar.get('H25')=='OK' else 'nok' }}">{{ show(ar.get('H25', '-')) }}</td>
             </tr>
           </tbody>
         </table>
-          <div style="margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 2px solid #8c8c8c; border-radius: 3px; font-size: 12px; line-height: 1.4;">
+
+        <div style="margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 2px solid #8c8c8c; border-radius: 3px; font-size: 12px; line-height: 1.4;">
           <div style="font-weight: 700; color: #1f4e78; margin-bottom: 4px;">
             ℹ️ Info: Strang-Übernahme (Verteiler-Kaskade Z<sub>g</sub> → Z<sub>V</sub>)
           </div>
