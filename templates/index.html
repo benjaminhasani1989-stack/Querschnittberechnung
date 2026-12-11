@@ -4,24 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kabelberechnung</title>
-      .info-btn {
+  <style>
+        .info-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 16px;
-      height: 16px;
-      margin-left: 5px;
-      background-color: #1f4e78;
-      color: #fff;
+      width: 13px;
+      height: 13px;
+      margin-left: 4px;
+      background-color: #0d6efd;
+      color: #ffffff;
       border: none;
       border-radius: 50%;
-      font-size: 11px;
+      font-family: Georgia, serif;
+      font-style: italic;
+      font-size: 9.5px;
       font-weight: 700;
       cursor: pointer;
       vertical-align: middle;
       line-height: 1;
+      padding: 0;
     }
-    .info-btn:hover { background-color: #0d6efd; transform: scale(1.1); }
+    .info-btn:hover { background-color: #0a58ca; transform: scale(1.12); }
 
     .help-modal {
       display: none;
@@ -36,7 +40,7 @@
     .help-modal.open { display: flex; }
     .help-box {
       background: #fff;
-      border: 2px solid #1f4e78;
+      border: 2px solid #0d6efd;
       border-radius: 5px;
       max-width: 520px;
       width: 100%;
@@ -44,7 +48,7 @@
       overflow: hidden;
     }
     .help-head {
-      background: #1f4e78;
+      background: #0d6efd;
       color: #fff;
       padding: 9px 14px;
       font-weight: 700;
@@ -67,8 +71,6 @@
       line-height: 1.5;
       color: #212529;
     }
-
-  <style>
     * { box-sizing: border-box; }
     body { background-color: #f4f6f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 13px; margin: 0; padding: 16px; color: #212529; }
     .page-wrapper { max-width: 1550px; margin: 0 auto; }
@@ -192,10 +194,10 @@
         {% set sr = r.schaltregel if (r and r.schaltregel is mapping) else {} %}
         {% set ar = r.ausloeseregel if (r and r.ausloeseregel is mapping) else {} %}
         {% set j3_val = sr.get('J3') or ('OK' if sr.get('J2') else '') %}
-        <table class="excel-table">
+               <table class="excel-table">
           <tbody>
             <tr class="box-header">
-              <td rowspan="3" style="width: 44%;">Schaltstromregel OD. Schaltfaktor:</td>
+              <td rowspan="3" style="width: 44%;">Schaltstromregel OD. Schaltfaktor <button type="button" class="info-btn" data-help="schaltregel">i</button>:</td>
               <td class="small" id="r_schalt_h1">{{ show(sr.get('H1', 'Ik1p ≥ Isd')) }}</td>
               <td class="small">≥ Isd</td>
               <td class="small" id="r_schalt_j1">{{ sr.get('J1') or 'ta <' }}</td>
@@ -211,73 +213,73 @@
             </tr>
             <tr>
               <td>{{ sel('du_basis') }}</td>
-              <td class="lbl-blue center">IST ΔU:</td>
+              <td class="lbl-blue center">IST ΔU <button type="button" class="info-btn" data-help="ist_du">i</button>:</td>
               <td class="val-blue num" id="r_du">{{ show_pct(r.du) if r else '-' }}</td>
               <td class="center {{ 'ok' if r and r.du_status=='OK' else 'nok' }}" id="r_du_status">{{ r.du_status if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">gesamt Impedanz Fehlerschleife:</td>
+              <td class="lbl-blue">gesamt Impedanz Fehlerschleife <button type="button" class="info-btn" data-help="z_g">i</button>:</td>
               <td class="unit-cell">Z<sub>g</sub> / [Ω]</td>
               <td colspan="2" class="val-blue num" id="r_z_g">{{ show(r.z_g) if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">zugeführte Leistung:</td>
+              <td class="lbl-blue">zugeführte Leistung <button type="button" class="info-btn" data-help="p_zu">i</button>:</td>
               <td class="unit-cell">P<sub>ZU</sub> / [kW]</td>
               <td colspan="2" class="val-blue num" id="r_p_zu">{{ (show(r.p_zu) ~ ' kW') if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Scheinleistung:</td>
+              <td class="lbl-blue">Scheinleistung <button type="button" class="info-btn" data-help="s_n">i</button>:</td>
               <td class="unit-cell">S<sub>N</sub> / [kVA]</td>
               <td colspan="2" class="val-blue num" id="r_s_n">{{ (show(r.s_n) ~ ' kVA') if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Schutzleiter (gewählt):</td>
+              <td class="lbl-blue">Schutzleiter (gewählt) <button type="button" class="info-btn" data-help="pe_res">i</button>:</td>
               <td class="unit-cell">PE</td>
               <td colspan="2" class="val-blue" id="r_pe_text">{{ (r.pe_text if r.pe_text is string else show(r.pe_text)) if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Betriebsstrom:</td>
+              <td class="lbl-blue">Betriebsstrom <button type="button" class="info-btn" data-help="i_b">i</button>:</td>
               <td class="unit-cell">I<sub>B</sub> / [A]</td>
               <td colspan="2" class="val-blue num" id="r_i_b">{{ (show(r.i_b) ~ ' A') if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Strombelastbarkeit n x Leiter (30°C),<br><span style="font-weight:400;font-size:11px;">OHNE Reduktion:</span></td>
+              <td class="lbl-blue">Strombelastbarkeit n x Leiter (30°C),<br><span style="font-weight:400;font-size:11px;">OHNE Reduktion <button type="button" class="info-btn" data-help="i_r">i</button>:</span></td>
               <td class="unit-cell">I<sub>r</sub> / [A]</td>
               <td colspan="2" class="val-blue num" id="r_i_r">{{ (show(r.i_r) ~ ' A') if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Strombelastbarkeit Leiter GESAMT,<br><span style="font-weight:400;font-size:11px;">INKL. Reduktionsfaktoren:</span></td>
+              <td class="lbl-blue">Strombelastbarkeit Leiter GESAMT,<br><span style="font-weight:400;font-size:11px;">INKL. Reduktionsfaktoren <button type="button" class="info-btn" data-help="i_z">i</button>:</span></td>
               <td class="unit-cell">I<sub>z</sub> / [A]</td>
               <td colspan="2" class="val-yellow val-blue num" id="r_i_z">{{ (show(r.i_z) ~ ' A') if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Reserve Leitungslänge bis ΔUmax:</td>
+              <td class="lbl-blue">Reserve Leitungslänge bis ΔUmax <button type="button" class="info-btn" data-help="l_r">i</button>:</td>
               <td class="unit-cell">L<sub>r</sub> / [m]</td>
               <td colspan="2" class="val-blue num" id="r_reserve_length">{{ (show(r.reserve_length) ~ ' m') if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Kabelauslastung INKL. Reduktion:</td>
+              <td class="lbl-blue">Kabelauslastung INKL. Reduktion <button type="button" class="info-btn" data-help="auslastung">i</button>:</td>
               <td class="unit-cell">[%] / [°C]</td>
               <td class="val-blue num" id="r_utilization">{{ show_pct(r.utilization) if r else '-' }}</td>
               <td class="val-blue num" id="r_t_cond_status">{{ (show(r.t_cond_status) ~ ' °C') if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">Temperatur u. Leiterisolierung:</span></td>
+              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">Temperatur u. Leiterisolierung <button type="button" class="info-btn" data-help="f1">i</button>:</span></td>
               <td class="unit-cell">f<sub>1</sub></td>
               <td colspan="2" class="val-blue num" id="r_f1">{{ show(r.f1) if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">Einwirkung auf Neutralleiter (3. Ord.):</span></td>
+              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">Einwirkung auf Neutralleiter (3. Ord.) <button type="button" class="info-btn" data-help="f3">i</button>:</span></td>
               <td class="unit-cell">f<sub>3</sub></td>
               <td colspan="2" class="val-blue num" id="r_f3">{{ show(r.f3) if r else '-' }}</td>
             </tr>
             <tr>
-              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">durch Häufung der Leitungsanlage:</span></td>
+              <td class="lbl-blue">Reduzierung Strombelastbarkeit<br><span style="font-weight:400;font-size:11px;">durch Häufung der Leitungsanlage <button type="button" class="info-btn" data-help="f4">i</button>:</span></td>
               <td class="unit-cell">f<sub>4</sub></td>
               <td colspan="2" class="val-blue num" id="r_f4">{{ show(r.f4) if r else '-' }}</td>
             </tr>
             <tr>
-              <td rowspan="3" class="lbl-blue">Nennstromregel:</td>
+              <td rowspan="3" class="lbl-blue">Nennstromregel <button type="button" class="info-btn" data-help="nennstromregel">i</button>:</td>
               <td class="unit-cell">I<sub>B</sub> ≤</td>
               <td class="unit-cell">I<sub>N</sub> ≤</td>
               <td class="unit-cell">I<sub>z</sub></td>
@@ -291,7 +293,7 @@
               <td colspan="3" id="r_nennstromregel" class="{{ 'ok' if r and r.nennstromregel=='OK' else 'nok' }}">{{ (r.nennstromregel if r.nennstromregel is string else show(r.nennstromregel)) if r else '-' }}</td>
             </tr>
             <tr>
-              <td rowspan="3" class="lbl-blue">Auslöseregel:</td>
+              <td rowspan="3" class="lbl-blue">Auslöseregel <button type="button" class="info-btn" data-help="ausloeseregel">i</button>:</td>
               <td class="unit-cell">I<sub>2</sub> ≤</td>
               <td colspan="2" class="unit-cell">1,45 × I<sub>z</sub></td>
             </tr>
@@ -299,7 +301,7 @@
               <td id="r_ar_h24">{{ show(ar.get('H24', '-')) }}</td>
               <td colspan="2" id="r_ar_i24">{{ show(ar.get('I24', '-')) }}</td>
             </tr>
-              <tr class="center">
+            <tr class="center">
               <td colspan="3" id="r_ar_h25" class="{{ 'ok' if ar.get('H25')=='OK' else 'nok' }}">{{ show(ar.get('H25', '-')) }}</td>
             </tr>
           </tbody>
@@ -685,6 +687,70 @@
     z_v: {
       title: "Netzvorimpedanz (ZV)",
       text: "Gesamte Schleifenimpedanz des vorgelagerten Netzes bis zum Anfang dieser Leitung in <strong>Ohm (Ω)</strong>.<br>• Direkt ab Trafo: ca. <strong>0,02 Ω</strong><br>• Hausanschluss / Netzbetreiber (Wien Energie): typisch <strong>0,50 – 0,60 Ω</strong><br>• Nach Unterverteiler: entspricht dem Wert <strong>Zg</strong> der vorgeschalteten Zuleitung."
+    },
+    schaltregel: {
+      title: "Schaltstromregel / Abschaltbedingung (Ik1p ≥ Isd)",
+      text: "Prüft, ob bei einem einpoligen Kurzschluss am Leitungsende der Kurzschlussstrom <strong>Ik1p</strong> groß genug ist, um das Schutzorgan innerhalb der geforderten Zeit (z. B. 0,4 s) sicher auszulösen (<strong>Ik1p ≥ Isd</strong>)."
+    },
+    ist_du: {
+      title: "Berechneter Spannungsfall (IST ΔU)",
+      text: "Tatsächlicher Spannungsabfall in Prozent auf dieser Teilstrecke (wahlweise berechnet mit Nennstrom <strong>In</strong> oder Betriebsstrom <strong>IB</strong>). Muss kleiner oder gleich <strong>Vorgabe ΔUmax</strong> sein."
+    },
+    z_g: {
+      title: "Gesamtimpedanz der Fehlerschleife (Zg)",
+      text: "Summe aus Netzvorimpedanz <strong>ZV</strong> und der Impedanz dieser Leitung (Hin- und Rückleiter bei Betriebstemperatur). Bestimmt direkt den Kurzschlussstrom <strong>Ik1p</strong> und dient als <strong>ZV</strong> für nachfolgende Teilstrecken."
+    },
+    p_zu: {
+      title: "Zugeführte elektrische Leistung (PZU)",
+      text: "Aufgenommene Wirkleistung am Leitungsanfang (<strong>PZU = PN / η</strong>). Bei Motoren ist sie wegen des Wirkungsgrads etwas höher als die mechanische Nennleistung."
+    },
+    s_n: {
+      title: "Scheinleistung (SN)",
+      text: "Gesamte Scheinleistung in <strong>kVA</strong> (<strong>SN = PZU / cos φ</strong>), maßgeblich für die Auslegung von Transformatoren und Generatoren."
+    },
+    pe_res: {
+      title: "Gewählter Schutzleiter (PE)",
+      text: "Zeigt den berechneten Schutzleiterquerschnitt (voll oder normgerecht reduziert) für den Fehlerstrom-Rückweg."
+    },
+    i_b: {
+      title: "Betriebsstrom (IB)",
+      text: "Tatsächlicher Strom, der im Normalbetrieb bei Nennleistung durch die Leitung fließt."
+    },
+    i_r: {
+      title: "Grund-Strombelastbarkeit ohne Reduktion (Ir)",
+      text: "Maximal zulässiger Dauerstrom der Leitung bei Normbedingungen (30 °C Umgebungstemperatur, keine Häufung, keine Oberschwingungen) nach ÖVE/ÖNORM E 8101."
+    },
+    i_z: {
+      title: "Zulässige Strombelastbarkeit GESAMT (Iz)",
+      text: "Tatsächliche Strombelastbarkeit vor Ort unter Berücksichtigung aller Reduktionsfaktoren (<strong>Iz = Ir × f1 × f3 × f4</strong>). Muss mindestens so groß wie <strong>IN</strong> sein."
+    },
+    l_r: {
+      title: "Reserve-Leitungslänge bis ΔUmax (Lr)",
+      text: "Maximale Leitungslänge in Metern, die mit dem gewählten Querschnitt möglich wäre, bevor der zulässige Spannungsfall <strong>ΔUmax</strong> überschritten wird."
+    },
+    auslastung: {
+      title: "Kabelauslastung & Leitertemperatur",
+      text: "Prozentuale Auslastung bezogen auf die reduzierte Strombelastbarkeit (<strong>IB / Iz</strong>) sowie die daraus resultierende Leitertemperatur im Betrieb in °C."
+    },
+    f1: {
+      title: "Reduktionsfaktor Temperatur & Isolierung (f1)",
+      text: "Korrekturfaktor für die örtliche Umgebungstemperatur und die gewählte Isolierung (70 °C PVC oder 90 °C VPE)."
+    },
+    f3: {
+      title: "Reduktionsfaktor Oberschwingungen (f3)",
+      text: "Korrekturfaktor bei hohen Neutralleiterströmen durch Oberschwingungen der 3. Ordnung (z. B. Schaltnetzteile, LED)."
+    },
+    f4: {
+      title: "Reduktionsfaktor Häufung (f4)",
+      text: "Korrekturfaktor für die gegenseitige Erwärmung, wenn mehrere Stromkreise gebündelt oder nebeneinander verlegt sind."
+    },
+    nennstromregel: {
+      title: "Nennstromregel (IB ≤ IN ≤ Iz)",
+      text: "Grundregel für den Leitungsschutz: Der Nennstrom des Schutzorgans (<strong>IN</strong>) muss mindestens dem Betriebsstrom (<strong>IB</strong>) entsprechen, darf aber nicht größer als die zulässige Strombelastbarkeit der Leitung (<strong>Iz</strong>) sein."
+    },
+    ausloeseregel: {
+      title: "Auslöseregel Überlast (I2 ≤ 1,45 × Iz)",
+      text: "Stellt sicher, dass das Schutzorgan bei einer kleinen Überlast rechtzeitig abschaltet, bevor die Leitung thermisch überhitzt (<strong>I2</strong> = großer Prüfstrom des Schutzorgans)."
     }
   };
 
