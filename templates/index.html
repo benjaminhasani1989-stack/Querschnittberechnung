@@ -51,7 +51,11 @@
     .va-preview { margin-top: 6px; padding: 6px; background: #f8fafc; border: 1px solid #bfbfbf; border-radius: 3px; display: flex; align-items: center; gap: 10px; }
     .va-preview img { max-height: 85px; width: auto; border: 1px solid #adb5bd; background: #fff; display: block; }
     .va-preview-label { font-size: 11.5px; color: #1f4e78; font-weight: 600; line-height: 1.35; }
-    .field-error-highlight { border: 2px solid #dc3545 !important; background-color: #fff5f5 !important; }
+    .field-error-highlight {
+      border: 2px solid #dc3545 !important;
+      background-color: #fff5f5 !important;
+}
+
     .advisor-box { margin-top: 4px; padding: 8px 10px; border-radius: 4px; font-size: 12px; line-height: 1.4; }
     .advisor-ok { background: #d1e7dd; border: 1px solid #198754; color: #0f5132; font-weight: 700; }
     .advisor-fix { background: #fff3cd; border: 1px solid #ffca2c; color: #664d03; }
@@ -108,7 +112,12 @@
             </tr>
             <tr><td class="lbl-purple">Netzvorimpedanz<br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td><td class="unit-cell">Z<sub>V</sub> / [Ω]</td><td>{{ num('z_v') }}</td><td class="hint-red"><u>übliche Werte:</u><br>0,02 Ω ab Übergabe US-Trafoausgang<br>0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23</td></tr>
 
-                        <tr>
+            <tr>
+              <td colspan="4" style="padding:4px 6px;">
+                <div id="advisor-box" class="advisor-box" style="display:none;"></div>
+              </td>
+            </tr>
+            <tr>
               <td colspan="4" style="padding:5px;">
                 <div class="btn-row">
                   <button type="submit" name="action" value="calc" class="excel-btn calc">Berechnen</button>
@@ -120,6 +129,7 @@
           </tbody>
         </table>
       </div>
+
 
       <div>
         {% set sr = r.schaltregel if (r and r.schaltregel is mapping) else {} %}
