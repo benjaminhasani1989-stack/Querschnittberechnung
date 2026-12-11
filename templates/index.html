@@ -61,7 +61,6 @@
     .diag-where { color: #002060; font-weight: 700; }
     .btn-apply-all { margin-top: 6px; padding: 5px 10px; background-color: #198754; color: #fff; border: 1px solid #146c43; border-radius: 3px; font-weight: 700; font-size: 12px; cursor: pointer; }
     .btn-apply-all:hover { background-color: #157347; }
-
   </style>
 </head>
 <body>
@@ -110,27 +109,12 @@
             <tr><td class="lbl-purple">Netzvorimpedanz<br><span style="font-weight:400;font-size:11px;">(bis Berechnungsbeginn):</span></td><td class="unit-cell">Z<sub>V</sub> / [Ω]</td><td>{{ num('z_v') }}</td><td class="hint-red"><u>übliche Werte:</u><br>0,02 Ω ab Übergabe US-Trafoausgang<br>0,50 Ω Kabelanschluss Bez. 1, 4 - 9<br>0,60 Ω Kabelanschluss Bez. 2, 3, 10 - 23</td></tr>
 
             <tr>
-<tr>
-  <td colspan="4" style="padding:4px 6px;">
-    <div id="advisor-box" class="advisor-box" style="display:none;"></div>
-  </td>
-</tr>
-
-<tr>
-  <td colspan="4" style="padding:5px;">
-                <div class="btn-row">
-                  <button type="submit" name="action" value="calc" class="excel-btn calc">Berechnen</button>
-                  <button type="submit" name="action" value="add" class="excel-btn primary">in Kabelliste übernehmen</button>
-                  <button type="submit" name="action" value="reset" class="excel-btn">Kabelliste rückstellen</button>
-                </div>
+              <td colspan="4" style="padding:4px 6px;">
+                <div id="advisor-box" class="advisor-box" style="display:none;"></div>
               </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
 
 
-      <div>
+     <div>
         {% set sr = r.schaltregel if (r and r.schaltregel is mapping) else {} %}
         {% set ar = r.ausloeseregel if (r and r.ausloeseregel is mapping) else {} %}
         {% set j3_val = sr.get('J3') or ('OK' if sr.get('J2') else '') %}
@@ -229,7 +213,19 @@
               <td id="r_nr_in">{{ ('%.2f'|format(v['i_n']|float)).replace('.',',') }}</td>
               <td id="r_nr_iz">{{ show(r.i_z) if r else '-' }}</td>
             </tr>
-                 <tr class="center">
+            <tr class="center">
+              <td colspan="3" id="r_nennstromregel" class="{{ 'ok' if r and r.nennstromregel=='OK' else 'nok' }}">{{ (r.nennstromregel if r.nennstromregel is string else show(r.nennstromregel)) if r else '-' }}</td>
+            </tr>
+            <tr>
+              <td rowspan="3" class="lbl-blue">Auslöseregel:</td>
+              <td class="unit-cell">I<sub>2</sub> ≤</td>
+              <td colspan="2" class="unit-cell">1,45 × I<sub>z</sub></td>
+            </tr>
+            <tr class="center bold num">
+              <td id="r_ar_h24">{{ show(ar.get('H24', '-')) }}</td>
+              <td colspan="2" id="r_ar_i24">{{ show(ar.get('I24', '-')) }}</td>
+            </tr>
+            <tr class="center">
               <td colspan="3" id="r_ar_h25" class="{{ 'ok' if ar.get('H25')=='OK' else 'nok' }}">{{ show(ar.get('H25', '-')) }}</td>
             </tr>
           </tbody>
@@ -248,11 +244,9 @@
             ↓ Z<sub>g</sub> (<span id="btn-zg-val">{{ show(r.z_g) if r else '-' }}</span> Ω) als neues Z<sub>V</sub> übernehmen
           </button>
         </div>
-
       </div>
     </div>
   </form>
-
 
   <div class="export-bar">
     <h2>KABELLISTE HAUPTLEITUNGSSYSTEM</h2>
@@ -295,7 +289,7 @@
           <th>Pzu [kW]</th>
         </tr>
       </thead>
-           <tbody>
+      <tbody>
         {% for row in kliste %}
         <tr>
           <td class="bold">{{ row.kennzeichnung }}</td>
@@ -360,6 +354,7 @@
   }
 
   function setStatus(el, val) {
+    if (!el) return;
     const txt = fmt(val);
     el.textContent = txt;
     el.className = 'center ' + (txt === 'OK' ? 'ok' : 'nok');
@@ -426,7 +421,6 @@
       }
     } catch (err) {}
   }
-
   async function liveCalc() {
     const fd = new FormData(form);
     const payload = {};
@@ -485,6 +479,7 @@
       document.getElementById('r_ar_h24').textContent = fmt(r.ausloeseregel.H24);
       document.getElementById('r_ar_i24').textContent = fmt(r.ausloeseregel.I24);
       setStatus(document.getElementById('r_ar_h25'), r.ausloeseregel.H25);
+
       await updateAdvisor(payload);
     } catch (e) {}
   }
@@ -537,3 +532,4 @@
 </script>
 </body>
 </html>
+
