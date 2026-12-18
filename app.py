@@ -460,6 +460,13 @@ def export_excel():
     )
 
 
+@app.get("/pruefung")
+@login_required
+def pruefbericht():
+    from pruefung import report
+    return render_template("pruefung.html", **report(), live=True)
+
+
 @app.get("/healthz")
 def healthz():
     return {"status": "ok"}
