@@ -4,6 +4,7 @@ from __future__ import annotations
 import hmac
 import io
 import logging
+import math
 import os
 from dataclasses import fields, replace
 from datetime import datetime
@@ -17,7 +18,7 @@ from openpyxl.utils import get_column_letter
 
 from querschnitt.services.calc_engine import CalcInput, evaluate, load_tables
 from querschnitt.services.excel_compat import XlError
-from querschnitt.services.kabelliste import MUSTER, uebernahme, zuruecksetzen
+from querschnitt.services.kabelliste import COLUMNS, MUSTER, uebernahme, zuruecksetzen
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("querschnitt")
@@ -74,17 +75,42 @@ def options() -> dict[str, list[tuple[int, str]]]:
 
 def parse_input(data: dict[str, Any]) -> CalcInput:
     kw: dict[str, Any] = {}
+    choices = options()
     for f in fields(CalcInput):
-        if f.name not in data or data[f.name] in ("", None):
+        key = f.name
+        if key not in data:
             continue
-        raw = str(data[f.name]).strip().replace("%", "").replace(",", ".")
+        raw = str(data[key]).strip().replace(",", ".")
+        percent = key == "du_max" and raw.endswith("%")
+        if percent:
+            raw = raw[:-1].strip()
         try:
-            val = int(float(raw)) if f.name in INT_FIELDS else float(raw)
-            if f.name == "du_max" and val >= 0.2:
-                val = val / 100.0
-            kw[f.name] = val
+            val = float(raw)
+            if not math.isfinite(val):
+                raise ValueError
         except ValueError:
-            raise ValueError(f"Ungültiger Wert für '{f.name}': {data[f.name]!r}") from None
+            raise ValueError(f"Bitte eine gültige Zahl für {key} eingeben.") from None
+        if key in INT_FIELDS or key == "n_par":
+            if not val.is_integer():
+                raise ValueError(f"{key} muss eine ganze Zahl sein.")
+            val = int(val)
+        if key in choices and val not in dict(choices[key]):
+            raise ValueError(f"Ungültige Auswahl für {key}.")
+        if key == "haeufung_anzahl" and not 1 <= val <= 20:
+            raise ValueError("Anzahl der Stromkreise muss zwischen 1 und 20 liegen.")
+        if key == "du_max":
+            # Explicit percentages in the UI, legacy fractional values in the API.
+            if percent or data.get("du_unit") == "percent" or val >= 0.2:
+                val /= 100
+            if not 0 < val <= 1:
+                raise ValueError("Spannungsfall muss über 0 und höchstens 100 % sein.")
+        if key in {"eta", "cos_phi"} and not 0 < val <= 1:
+            raise ValueError(f"{key} muss über 0 und höchstens 1 sein.")
+        if key in {"u_n", "i_n", "n_par"} and val <= 0:
+            raise ValueError(f"{key} muss größer als 0 sein.")
+        if key in {"length", "z_v", "p_n"} and val < 0:
+            raise ValueError(f"{key} darf nicht negativ sein.")
+        kw[key] = val
     return CalcInput(**kw)
 
 
@@ -107,7 +133,7 @@ def get_kliste() -> list[dict[str, Any]]:
 def _format_v(inp: CalcInput, kabel_bez: str) -> dict[str, Any]:
     v = dict(inp.__dict__)
     v["kabel_bez"] = kabel_bez
-    v["du_max"] = f"{inp.du_max * 100:.2f}".replace(".", ",")
+    v["du_max"] = f"{inp.du_max * 100:.15g}".replace(".", ",")
     return v
 
 
@@ -159,7 +185,11 @@ def rechnen():
         res = to_json(evaluate(inp, TABLES))
         return render_template("index.html", opts=options(), v=_format_v(inp, kabel_bez), r=res, kliste=get_kliste(), error=None)
     except ValueError as e:
-        return render_template("index.html", opts=options(), v=_format_v(CalcInput(), kabel_bez), r=None, kliste=get_kliste(), error=str(e)), 400
+        v = _format_v(CalcInput(), kabel_bez)
+        for key in v.keys() & request.form.keys():
+            value = request.form[key]
+            v[key] = int(value) if key in INT_FIELDS and value.isdecimal() and len(value) < 6 else value
+        return render_template("index.html", opts=options(), v=v, r=None, kliste=get_kliste(), error=str(e)), 400
 
 
 @app.post("/api/berechnung")
@@ -280,7 +310,7 @@ def api_vorschlag():
                     if alle_ok(res):
                         aenderungen = []
                         if test_schutz != base_inp.schutz:
-                            s_name = next((n for c, n in zip(schutz_codes, TABLES["ueberstromschutz"]["names"]) if int(c) == test_schutz), str(test_schutz))
+                            s_name = next((n for c, n in zip(schutz_codes, TABLES["ueberstromschutz"]["namen"]) if int(c) == test_schutz), str(test_schutz))
                             aenderungen.append(f"Schutzorgan = {' '.join(str(s_name).split())}")
                         if test_in != base_inp.i_n:
                             aenderungen.append(f"IN = {test_in:g} A")
@@ -317,148 +347,99 @@ def export_excel():
     ws = wb.active
     ws.title = "Kabelliste"
 
-    header_groups = [
-        (1, 1, "Kabelsortierung", False, 16),
-        (2, 1, "Kabelkennzeichnung:", False, 18),
-        (3, 1, "Leiterisolation, zul.", False, 7),
-        (4, 1, "CU- oder AL Leiter:", False, 7),
-        (5, 2, "n x Anzahl Strecken\n(Parallelleiter):", True, 9),
-        (7, 1, "Querschnitt Aussenleiter\n(einfache Strecke 1 x S):", True, 8),
-        (8, 1, "Querschnitt Schutzleiter:", True, 8),
-        (9, 1, "einfache Leitungslänge:", True, 8),
-        (10, 3, "Nennstrom und Art der\nÜber-\nstromschutzeinrichtung :", True, 14),
-        (13, 1, "Referenzverlegeart\nLeitungsanlage:", False, 9),
-        (14, 2, "ört. Umgebungs-\ntemperatur:", False, 9),
-        (16, 1, "Summe aller\nReduktionsfaktoren:", False, 8),
-        (17, 1, "Strombelastbarkeit Leiter\nGESAMT,\nINKL. Reduktionsfaktoren:", True, 8),
-        (18, 1, "Betriebsstrom:", True, 8),
-        (19, 1, "Kabelauslastung INKL.\nReduktion:", False, 8),
-        (20, 1, "max zul. ΔU (Vorgabe):", False, 8),
-        (21, 2, "IST ΔU_R Betrieb°C:", False, 16),
-        (23, 1, "verfügbare Reserve\nLeitungslänge bis ΔUmax:", False, 9),
-        (24, 1, "Auslöseregel Überlast:", False, 8),
-        (25, 2, "Vorgabe Abschaltzeit [sec]\nOD. Schaltregel:", False, 10),
-        (27, 2, "notwendiger\nAbschaltstrom\n(Auslösefaktor):", False, 10),
-        (29, 1, "einpoliger\nKurzschlussstrom:", False, 9),
-        (30, 2, "Netzvorimpedanz\n(bis Berechnung sbeginn):", False, 10),
-        (32, 1, "gesamt Impedanz\nFehlerschleife:", False, 9),
-        (33, 1, "Schaltstromregel:", False, 8),
-        (34, 1, "Nennspannung :", False, 8),
-        (35, 2, "Scheinleistung :", True, 11),
-        (37, 2, "zugeführte Leistung:", False, 11),
-        (39, 1, "PRÜFANMERKUNG", False, 18),
+    # Kabelliste A2:AF3, Querschnittsberechnung_NN.xlsm
+    headers = [
+        "Kabelsortierung",  # A
+        "Kabelkennzeichnung:",  # B
+        "Leiterisolation, zul. Grenztemperatur Normalbedingungen",  # C
+        "CU- oder AL Leiter:",  # D
+        "n x Anzahl Strecken\n(Parallelleiter):",  # E
+        "Querschnitt Aussenleiter (einfache Strecke 1 x S):",  # F
+        "Querschnitt Schutzleiter:",  # G
+        "einfache Leitungslänge:",  # H
+        "Nennstrom und Art der Über-\nstromschutzeinrichtung:",  # I
+        None,  # J
+        "Referenzverlegeart \nLeitungsanlage:",  # K
+        "ört. Umgebungs-\ntemperatur:",  # L
+        "Summe aller Reduktionsfaktoren",  # M
+        "Strombelastbarkeit Leiter \nGESAMT, INKL. Reduktionsfaktoren:",  # N
+        "Betriebsstrom:",  # O
+        "Kabelauslastung INKL. \nReduktion:",  # P
+        "max zul. DU (Vorgabe):",  # Q
+        "IST DUR Betrieb°C:",  # R
+        None,  # S
+        None,  # T
+        "verfügbare Reserve Leitungs- \nlänge bis Erreichung DUmax:",  # U
+        "Auslöseregel Überlast:",  # V
+        "Vorgabe Abschaltzeit [sec] \nOD. Schaltregel:",  # W
+        "notwendiger Abschaltstrom Kurzschlußschutz:",  # X
+        "einpoliger Kurzschlußstrom:",  # Y
+        "Netzvorimpedanz \n(bis Berechnungsbeginn):",  # Z
+        "gesamt Impedanz Fehlersch-\nleife (inkl. Netzvorimpedanz):",  # AA
+        "Schaltstromsregel:",  # AB
+        "Nennspannung:",  # AC
+        "Scheinleistung:",  # AD
+        "zugeführte Leistung:",  # AE
+        "PRÜFANMERKUNG",  # AF
     ]
-    total_cols = 39
-    solid = Side(border_style="thin", color="000000")
-    medium = Side(border_style="medium", color="000000")
-    dotted = Side(border_style="dotted", color="808080")
-
-    fill_title = PatternFill("solid", fgColor="1F4E78")
-    fill_white = PatternFill("solid", fgColor="FFFFFF")
-    fill_yellow = PatternFill("solid", fgColor="FFFF99")
-
-    t_cell = ws.cell(row=1, column=1, value="KABELLISTE HAUPTLEITUNGSSYSTEM")
-    t_cell.font = Font(bold=True, size=13, color="FFFFFF")
-    t_cell.fill = fill_title
-    t_cell.alignment = Alignment(horizontal="left", vertical="center")
-    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=total_cols)
-    ws.row_dimensions[1].height = 24
-
-    ws.row_dimensions[2].height = 140
-    yellow_cols = set()
-
-    for start_c, span, title, is_yellow, width in header_groups:
-        end_c = start_c + span - 1
-        sub_w = round(width / span, 1)
-        for c in range(start_c, end_c + 1):
-            if is_yellow:
-                yellow_cols.add(c)
-            cell = ws.cell(row=2, column=c)
-            if c == start_c:
-                cell.value = title
-            cell.font = Font(bold=True, size=9)
-            cell.fill = fill_yellow if is_yellow else fill_white
-            cell.alignment = Alignment(horizontal="center", vertical="bottom", text_rotation=90, wrap_text=True)
-
-            left_b = medium if c in (1, 2) else (solid if c == start_c else dotted)
-            right_b = medium if c in (1, total_cols) else (solid if c == end_c else dotted)
-            cell.border = Border(left=left_b, right=right_b, top=medium, bottom=medium)
-            ws.column_dimensions[get_column_letter(c)].width = sub_w
-
-        if span > 1:
-            ws.merge_cells(start_row=2, start_column=start_c, end_row=2, end_column=end_c)
-
-    for row_idx, row in enumerate(get_kliste(), start=3):
-        if row.get("kennzeichnung") == MUSTER:
-            c = ws.cell(row=row_idx, column=2, value=MUSTER)
-            c.font = Font(italic=True, color="666666")
+    widths = [6, 25, 32, 6, 7, 9, 12, 11, 11, 23, 8, 8, 10, 12, 13, 9,
+              10, 11, 10, 9, 13, 9, 17, 12, 12, 12, 12, 9, 10, 14, 14, 25]
+    formats = {
+        "A": "0", "E": "0", "H": '0.0" m"', "I": '#,##0" A"', "L": '0" °C"',
+        "M": "0.0000", "N": '#,##0" A"', "O": '#,##0.00" A"', "P": "0%",
+        "Q": "0.00%", "R": '0.00" V"', "S": "0.00%", "U": '0.0" m"',
+        "X": '#,##0" A"', "Y": '#,##0" A"', "Z": "0.0000", "AA": "0.0000",
+        "AC": '0" V"', "AD": '#,##0.00" kVA"', "AE": '#,##0.00" kW"', "AF": "@",
+    }
+    accent = set("E F G H I J N O AD".split())
+    line = Side(style="thin", color="555555")
+    border = Border(left=line, right=line, top=line, bottom=line)
+    ws.merge_cells("A1:C1")
+    ws.merge_cells("D1:V1")
+    ws["A1"] = "KABELLISTE HAUPTLEITUNGSSYSTEM, PROJEKT:"
+    ws["A1"].font = Font(name="Calibri", bold=True, size=12)
+    ws.row_dimensions[1].height = 21
+    ws.row_dimensions[2].height = 15
+    ws.row_dimensions[3].height = 185
+    for i, label in enumerate(headers, 1):
+        col = get_column_letter(i)
+        ws.column_dimensions[col].width = widths[i - 1]
+        if label is None:
             continue
+        cell = ws.cell(2, i, label)
+        cell.border = border
+        cell.font = Font(name="Calibri", size=11, bold=col in "A E F H N P Q R U V AA AB".split())
+        cell.alignment = Alignment(horizontal="center", vertical="center", textRotation=90, wrap_text=True)
+        if col in accent:
+            cell.fill = PatternFill("solid", fgColor="FFFF99")
+        ws.merge_cells(start_row=2, end_row=3, start_column=i, end_column={"I": 10, "R": 20}.get(col, i))
 
-        status_list = [row.get("du_status"), row.get("ausloeseregel"), row.get("schaltregel")]
-        pruef_txt = "OK" if all(s == "OK" for s in status_list if s) else "PRÜFEN!"
-
-        row_items = [
-            (1, 1, row_idx - 2, None),
-            (2, 1, row.get("kennzeichnung"), None),
-            (3, 1, row.get("leitertemp") or row.get("isolierung") or "70°C", None),
-            (4, 1, row.get("material"), None),
-            (5, 2, row.get("n_par"), "0"),
-            (7, 1, row.get("querschnitt"), "0.00"),
-            (8, 1, row.get("schutzleiter"), None),
-            (9, 1, row.get("laenge"), "0.00"),
-            (10, 1, row.get("nennstrom"), '0" A"'),
-            (11, 2, row.get("schutzorgan"), None),
-            (13, 1, row.get("verlegeart"), None),
-            (14, 2, row.get("t_umgebung"), '0" °C"'),
-            (16, 1, row.get("faktoren_summe"), "0.00"),
-            (17, 1, row.get("iz"), "0.00"),
-            (18, 1, row.get("ib"), "0.00"),
-            (19, 1, row.get("auslastung"), "0.00%"),
-            (20, 1, row.get("du_max"), "0.00%"),
-            (21, 1, row.get("du_volt"), '0.00" V"'),
-            (22, 1, row.get("du_ist"), "0.00%"),
-            (23, 1, row.get("reserve_laenge"), "0.00"),
-            (24, 1, row.get("ausloeseregel"), None),
-            (25, 2, row.get("abschaltzeit"), None),
-            (27, 2, row.get("abschaltstrom"), "0.00"),
-            (29, 1, row.get("ik1"), "0.00"),
-            (30, 2, row.get("z_vor"), "0.00"),
-            (32, 1, row.get("z_schleife"), "0.00"),
-            (33, 1, row.get("schaltregel"), None),
-            (34, 1, row.get("u_n"), "0"),
-            (35, 2, row.get("s_n"), "0.00"),
-            (37, 2, row.get("p_zu"), "0.00"),
-            (39, 1, pruef_txt, None),
-        ]
-
-        for start_c, span, val, num_fmt in row_items:
-            end_c = start_c + span - 1
-            if isinstance(val, dict) and "fehler" in val:
-                val = val["fehler"]
-
-            for c in range(start_c, end_c + 1):
-                cell = ws.cell(row=row_idx, column=c)
-                if c == start_c:
-                    cell.value = val
-                cell.alignment = Alignment(horizontal="center", vertical="center")
-                cell.border = Border(
-                    left=solid if c == start_c else dotted,
-                    right=solid if c == end_c else dotted,
-                    top=solid,
-                    bottom=solid,
-                )
-                if c in yellow_cols:
-                    cell.fill = fill_yellow
-                    cell.font = Font(bold=True)
-                if isinstance(val, (int, float)) and not isinstance(val, bool) and num_fmt:
-                    cell.number_format = num_fmt
-                if val == "OK":
-                    cell.font = Font(bold=True, color="198754")
-                elif val in ("NOT OK", "PRÜFEN!"):
-                    cell.font = Font(bold=True, color="DC3545")
-
-            if span > 1:
-                ws.merge_cells(start_row=row_idx, start_column=start_c, end_row=row_idx, end_column=end_c)
+    for idx, row in enumerate(get_kliste(), 4):
+        ws.row_dimensions[idx].height = 60
+        for col, key in COLUMNS.items():
+            value = row.get(key)
+            if isinstance(value, dict):
+                value = value.get("fehler", "–")
+            cell = ws[f"{col}{idx}"]
+            cell.value = value
+            if isinstance(value, str):
+                cell.data_type = "s"
+            cell.number_format = formats.get(col, "General")
+            cell.border = border
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+            status = col in ("T", "V", "AB") and value
+            color = ("008040" if value == "OK" else "B00020") if status else "000000"
+            cell.font = Font(name="Calibri", size=9, bold=col in "E F H N Q S T V AA AB".split(), color=color)
+            if col in accent:
+                cell.fill = PatternFill("solid", fgColor="FFFF99")
+    ws.freeze_panes = "C4"
+    ws.print_title_rows = "1:3"
+    ws.print_area = f"A1:AF{ws.max_row}"
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A3
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
 
     buf = io.BytesIO()
     wb.save(buf)
