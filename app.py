@@ -192,6 +192,23 @@ def rechnen():
         return render_template("index.html", opts=options(), v=v, r=None, kliste=get_kliste(), error=str(e)), 400
 
 
+def checks(res):
+    sr = res.get("schaltregel") or {}
+    ar = res.get("ausloeseregel") or {}
+    return {
+        "Spannungsfall": res.get("du_status") == "OK",
+        "Nennstrom": res.get("nennstromregel") == "OK",
+        "Überlast": ar.get("H25") == "OK",
+        "Abschaltung": sr.get("H3") == "OK" and (
+            not sr.get("J2") or sr.get("J3") in (None, "", "OK")
+        ),
+    }
+
+
+def alle_ok(res):
+    return all(checks(res).values())
+
+
 @app.post("/api/berechnung")
 @login_required
 def api_berechnung():
@@ -202,7 +219,8 @@ def api_berechnung():
         inp = parse_input(data)
     except ValueError as e:
         return jsonify(fehler=str(e)), 400
-    return jsonify(eingabe=inp.__dict__, ergebnis=to_json(evaluate(inp, TABLES)))
+    result = to_json(evaluate(inp, TABLES))
+    return jsonify(eingabe=inp.__dict__, ergebnis=result, pruefungen=checks(result))
 
 
 @app.post("/api/vorschlag")
@@ -219,17 +237,6 @@ def api_vorschlag():
     cur_res = to_json(evaluate(base_inp, TABLES))
     cur_sr = cur_res.get("schaltregel") if isinstance(cur_res.get("schaltregel"), dict) else {}
     cur_ar = cur_res.get("ausloeseregel") if isinstance(cur_res.get("ausloeseregel"), dict) else {}
-
-    def alle_ok(res: dict[str, Any]) -> bool:
-        sr = res.get("schaltregel") if isinstance(res.get("schaltregel"), dict) else {}
-        ar = res.get("ausloeseregel") if isinstance(res.get("ausloeseregel"), dict) else {}
-        return (
-            res.get("du_status") == "OK"
-            and res.get("nennstromregel") == "OK"
-            and ar.get("H25") == "OK"
-            and sr.get("H3") == "OK"
-            and (not sr.get("J2") or sr.get("J3") in (None, "", "OK"))
-        )
 
     if alle_ok(cur_res):
         return jsonify(status="alle_ok", felder=[])
