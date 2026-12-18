@@ -135,7 +135,7 @@
     <h1>Kabelberechnung</h1>
     <a href="/logout" class="btn-logout">Abmelden</a>
   </div>
-  <div id="error-box" class="alert-error" style="{{ '' if error else 'display:none;' }}">{{ error or '' }}</div>
+  <div id="error-box" role="alert" class="alert-error" style="{{ '' if error else 'display:none;' }}">{{ error or '' }}</div>
 
   {% macro sel(name) %}<select id="f_{{ name }}" name="{{ name }}">{% for code, text in opts[name] %}<option value="{{ code }}" {{ 'selected' if v[name]==code }}>{{ text }}</option>{% endfor %}</select>{% endmacro %}
   {% macro num(name) %}<input id="f_{{ name }}" name="{{ name }}" value="{{ v[name] }}" type="text" inputmode="decimal" class="center">{% endmacro %}
@@ -143,6 +143,7 @@
   {% macro show_pct(x) %}{% if x is mapping and x.fehler %}{{ x.fehler }}{% elif x is number %}{{ ('%.2f'|format(x * 100)).replace('.',',') }} %{% else %}{{ x }}{% endif %}{% endmacro %}
 
   <form id="calc-form" method="post">
+    <input type="hidden" name="du_unit" value="percent">
     <div class="main-grid">
       <div>
         <table class="excel-table">
@@ -437,7 +438,18 @@
     el.className = 'center ' + (txt === 'OK' ? 'ok' : 'nok');
   }
 
-  async function updateAdvisor(payload) {
+  let revision = 0;
+  function invalidate() {
+    revision++;
+    document.getElementById('advisor-box').style.display = 'none';
+    document.querySelectorAll('[id^="r_"]').forEach(el => {
+      el.textContent = '–';
+      el.classList.remove('ok', 'nok');
+    });
+    document.querySelectorAll('.field-error-highlight').forEach(el => el.classList.remove('field-error-highlight'));
+  }
+
+  async function updateAdvisor(payload, token) {
     document.querySelectorAll('.field-error-highlight').forEach(el => el.classList.remove('field-error-highlight'));
     const advBox = document.getElementById('advisor-box');
     if (!advBox) return;
@@ -450,6 +462,7 @@
       });
       if (!resV.ok) return;
       const sug = await resV.json();
+      if (token !== revision) return;
 
       if (Array.isArray(sug.felder)) {
         sug.felder.forEach(fid => {
@@ -499,6 +512,9 @@
     } catch (err) {}
   }
   async function liveCalc() {
+    clearTimeout(timer);
+    invalidate();
+    const token = revision;
     const fd = new FormData(form);
     const payload = {};
     fd.forEach((v, k) => { payload[k] = v; });
@@ -510,6 +526,7 @@
         body: JSON.stringify(payload)
       });
       const data = await res.json();
+      if (token !== revision) return;
       if (!res.ok || data.fehler || data.error) {
         errBox.textContent = data.fehler || data.error || 'Berechnungsfehler';
         errBox.style.display = 'block';
@@ -557,8 +574,13 @@
       document.getElementById('r_ar_i24').textContent = fmt(r.ausloeseregel.I24);
       setStatus(document.getElementById('r_ar_h25'), r.ausloeseregel.H25);
 
-      await updateAdvisor(payload);
-    } catch (e) {}
+      await updateAdvisor(payload, token);
+    } catch (e) {
+      if (token !== revision) return;
+      invalidate();
+      errBox.textContent = 'Berechnung nicht verfügbar. Bitte Verbindung und Anmeldung prüfen.';
+      errBox.style.display = 'block';
+    }
   }
 
   const vaSelect = document.getElementById('f_verlegeart');
@@ -599,6 +621,7 @@
   form.querySelectorAll('input, select').forEach(el => {
     el.addEventListener('change', liveCalc);
     el.addEventListener('input', () => {
+      invalidate();
       clearTimeout(timer);
       timer = setTimeout(liveCalc, 200);
     });
