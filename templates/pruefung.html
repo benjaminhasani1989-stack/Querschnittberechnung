@@ -1,0 +1,32 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prüfbericht · Kabelberechnung</title>
+<style>
+*{box-sizing:border-box}body{background:#edf3f6;color:#143149;font:15px/1.5 "Segoe UI",sans-serif;margin:0}main{max-width:1080px;margin:30px auto;padding:0 16px}
+header{background:#102e43;color:white;padding:25px 30px;border-radius:16px}small{color:#86e6cf;letter-spacing:2px;font-weight:bold}h1{margin:8px 0;font-size:30px}header span{color:#c4d7e3}button,select,a{font:inherit;border:1px solid #c9d8df;color:#16344b;background:white;border-radius:8px;padding:8px 14px;cursor:pointer;text-decoration:none}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0;align-items:center}nav span{margin-left:auto}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:15px 0}article,details{background:white;border:1px solid #dae4ed;border-radius:12px}article{padding:16px 21px}strong{display:block;font-size:29px;font-variant-numeric:tabular-nums}b,.good{color:#006753}.bad{color:#ae3d22}p{max-width:94ch}summary{cursor:pointer;padding:15px 18px;font-weight:600}summary span{float:right}details{margin:8px 0}details[open] summary{background:#dcebef;border-radius:12px 12px 0 0}aside{padding:2px 18px 18px;overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid #e1e9ee;padding:6px 10px}th:first-child,td:first-child{text-align:left}th{background:#f0f5f8}summary em{font-weight:400;font-style:normal;color:#516b80;margin-left:12px}footer{margin:22px 0;color:#526b7a}
+@media(max-width:680px){section{grid-template-columns:1fr}article{padding:9px 16px}strong{display:inline;font-size:21px;margin-right:10px}summary em,summary span{display:block;float:none;margin:0}main{padding:0 8px}header{padding:18px}h1{font-size:23px}td,th{padding:6px 3px;font-size:12px}aside{padding:6px}}
+@media print{nav,button{display:none}details{break-inside:avoid}body{background:white}}
+</style><main><header><small>ELEKTROPLANUNG &nbsp; / &nbsp; KABELBERECHNUNG</small>
+<h1>Prüfbericht für den Rechenkern</h1><span>{{stamp}} · {% if live %}Aktueller Prüflauf{% else %}Gespeicherter Prüflauf{% endif %}</span></header>
+<section><article><strong class="good">{{passed}} / 100</strong>Fälle wie erwartet</article><article><strong class="{{'bad' if passed<100 else 'good'}}">{{100-passed}}</strong>Abweichende Fälle</article><article><strong>{{negative}}</strong>Fälle mit erwartetem „NOT OK“</article></section>
+<p>Fall 01 vergleicht die Rechnung mit gespeicherten Werten aus dem Excel-Blatt „Berechnung“. Die übrigen 99 Fälle vergleichen mit dem festgehaltenen Python-Rechenstand. Pro Fall werden 12 Werte und 4 Prüfentscheidungen verglichen.</p>
+<p><b>„Stimmt überein“</b> bedeutet, dass die Ergebnisse zur Referenz passen. Auch eine erwartete Ablehnung zählt als Treffer. Der Test ersetzt keine Normprüfung.</p>
+<nav>{% if live %}<a href="/">Zur Berechnung</a><a href="/pruefung">Erneut prüfen</a>{% endif %}
+<select id="group" aria-label="Testgruppe"><option value="">Alle Gruppen</option>{% for g in rows|map(attribute='group')|unique %}<option>{{g}}</option>{% endfor %}</select>
+<select id="mode" aria-label="Ergebnis"><option value="">Alle Ergebnisse</option><option value="diff">Abweichungen</option><option value="neg">Erwartetes NOT OK</option></select>
+<button onclick="window.print()">Drucken</button><span id="count" aria-live="polite">100 Fälle</span></nav>
+{% for row in rows %}<details data-group="{{row.group}}" data-diff="{{0 if row.ok else 1}}" data-neg="{{1 if row.negative else 0}}" {% if loop.first or not row.ok %}open{% endif %}>
+<summary><span class="{{'good' if row.ok else 'bad'}}">{{'✓ Stimmt überein' if row.ok else 'Abweichung'}}</span>{{'%02d'|format(loop.index)}} · {{row.group}}<em>{{row.p.n_par}} × {{row.section}} mm² · {{row.p.length}} m · {{row.p.p_n}} kW · {{row.p.t_amb}} °C · {{row.p.haeufung_anzahl}} Stromkreis(e) · {{row.p.z_v}} Ω</em></summary>
+<aside><p>{{row.p.u_n}} V · {{'Kupfer' if row.p.material==1 else 'Aluminium'}} · {{row.p.i_n}} A · cos φ {{row.p.cos_phi|string|replace('.',',')}} · Verlegeart E · Schutzleiter {{'voll' if row.p.pe_wahl==1 else 'reduziert'}} · ΔU max. 3 %</p>
+<table><thead><tr><th>Messgröße / Regel</th><th>{{'Excel' if loop.first else 'Referenz'}}</th><th>Programm</th><th>Vergleich</th></tr></thead><tbody>
+{% for label,target,value,ok in row.items_list %}<tr><td>{{label}}</td><td>{{target}}</td><td>{{value}}</td><td class="{{'good' if ok else 'bad'}}">{{'gleich' if ok else 'abweichend'}}</td></tr>{% endfor %}
+</tbody></table></aside></details>{% endfor %}
+<footer>Numerische Toleranz relativ 10⁻⁹ oder absolut 10⁻¹⁰ vor der Anzeige in Prozent. Textwerte müssen exakt übereinstimmen.</footer></main>
+<script>
+const group=document.querySelector('#group'),mode=document.querySelector('#mode');
+function filter(){let n=0;for(const d of document.querySelectorAll('details')){
+d.hidden=!!((group.value&&d.dataset.group!==group.value)||(mode.value&&d.dataset[mode.value]!=='1'));if(!d.hidden)n++}
+document.querySelector('#count').textContent=n+' Fälle'}
+group.onchange=mode.onchange=filter;
+</script></html>

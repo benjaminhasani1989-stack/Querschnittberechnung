@@ -162,7 +162,7 @@
       .main-grid>div:first-child .excel-table td{flex:1 1 36%;min-width:0;text-align:left;width:auto!important}
       .main-grid>div:first-child td.lbl-purple,.main-grid>div:first-child td.hint-red{flex-basis:100%}
       .btn-row{flex-direction:column}
-      .top-bar{padding:12px}.overview div{padding:10px}
+      .top-bar{padding:12px;flex-wrap:wrap;gap:14px}.overview div{padding:10px}
     }
     @media print{.top-bar a,button,.export-bar a,.kliste-wrap,.export-bar{display:none!important}
       body{padding:0;background:white}.main-grid>div{overflow:visible}.main-grid{display:block}tr{break-inside:avoid}}
@@ -172,7 +172,7 @@
 <div class="page-wrapper">
   <div class="top-bar">
     <div><small>ELEKTROPLANUNG</small><h1>Kabelberechnung</h1></div>
-    <a href="/logout" class="btn-logout">Abmelden</a>
+    <div><a href="/pruefung" class="btn-logout">Prüfmodus</a> <a href="/logout" class="btn-logout">Abmelden</a></div>
   </div>
   <section class="overview" aria-label="Aktuelle Berechnung">
     <div id="summary" role="status">Prüfungen<strong id="verdict">Noch nicht geprüft</strong></div>
