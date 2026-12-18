@@ -14,11 +14,11 @@ MUSTER = "MUSTERBERECHNUNG"
 
 #: Spalten der Kabelliste in Reihenfolge des VBA-Makros (Excel-Spalte -> Feldname)
 COLUMNS: dict[str, str] = {
-    "B": "kennzeichnung", "C": "motor", "D": "material", "E": "n_par", "F": "querschnitt", "G": "schutzleiter",
+    "A": "sortierung", "B": "kennzeichnung", "C": "isolation", "D": "material", "E": "n_par", "F": "querschnitt", "G": "schutzleiter",
     "H": "laenge", "I": "nennstrom", "J": "schutzorgan", "K": "verlegeart", "L": "t_umgebung", "M": "faktoren_summe",
     "N": "iz", "O": "ib", "P": "auslastung", "Q": "du_max", "R": "du_volt", "S": "du_ist", "T": "du_status",
     "U": "reserve_laenge", "V": "ausloeseregel", "W": "abschaltzeit", "X": "abschaltstrom", "Y": "ik1",
-    "Z": "z_vor", "AA": "z_schleife", "AB": "schaltregel", "AC": "u_n", "AD": "s_n", "AE": "p_zu",
+    "Z": "z_vor", "AA": "z_schleife", "AB": "schaltregel", "AC": "u_n", "AD": "s_n", "AE": "p_zu", "AF": "pruefanmerkung",
 }
 
 
@@ -33,6 +33,7 @@ def uebernahme(entries: list[dict[str, Any]], kennzeichnung: str, inp: CalcInput
     r = evaluate(inp)
     sr, ar = r["schaltregel"], r["ausloeseregel"]
     row: dict[str, Any] = {
+        "isolation": c.t["leitertemperatur"]["namen"][inp.leitertemp - 1],
         "kennzeichnung": kennzeichnung, "motor": c.t["motor"]["namen"][inp.motor - 1], "material": c.mat,
         "n_par": inp.n_par, "querschnitt": r["s"], "schutzleiter": r["pe_text"], "laenge": inp.length,
         "nennstrom": inp.i_n, "schutzorgan": c.t["ueberstromschutz"]["namen"][inp.schutz - 1],
