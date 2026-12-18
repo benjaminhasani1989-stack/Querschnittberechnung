@@ -127,14 +127,60 @@
     .diag-where { color: #002060; font-weight: 700; }
     .btn-apply-all { margin-top: 6px; padding: 5px 10px; background-color: #198754; color: #fff; border: 1px solid #146c43; border-radius: 3px; font-weight: 700; font-size: 12px; cursor: pointer; }
     .btn-apply-all:hover { background-color: #157347; }
+  
+    body{background:#edf2f6;color:#19354b;padding:clamp(8px,2vw,30px)}
+    .top-bar{padding:18px 22px;background:#102e43;color:white;border-radius:14px}
+    .top-bar h1{font-size:clamp(18px,2vw,26px);letter-spacing:-.5px}
+    .top-bar small{color:#86e6cf;letter-spacing:2px;font-size:10px;font-weight:700}
+    .btn-logout,.excel-btn,.btn-export{border-radius:8px;padding:10px;border:1px solid #ccd8e2}
+    .excel-btn.calc,.excel-btn.primary,.btn-export{background:#006c61;color:white;border-color:#006c61}
+    .excel-btn:hover,.btn-export:hover{background:#174567;color:white}
+    .overview{display:grid;grid-template-columns:1.55fr repeat(4,1fr);gap:10px;margin-bottom:16px}
+    .overview div,.main-grid>div{background:white;border:1px solid #d6e2eb;border-radius:12px;padding:14px;min-width:0}
+    .overview div{font-size:13px;font-weight:500;color:#456074}
+    .overview strong{display:block;color:#102e43;font-size:19px;margin-top:5px;font-variant-numeric:tabular-nums}
+    #summary strong{font-size:15px}
+    #summary[data-state="warn"]{background:#fff3dd;border-color:#efc37f}
+    #summary[data-state="ok"]{background:#dcf7ed;border-color:#78c8ae}
+    .main-grid>div{overflow:auto}
+    .main-grid>div:before{content:"Leitungsdaten";display:block;font-weight:700;font-size:17px;margin:2px 0 14px}
+    .main-grid>div+div:before{content:"Ergebnisse und Prüfungen"}
+    table.excel-table,.kliste-wrap{border:1px solid #d5e0e9}
+    table.excel-table td,table.excel-table th{border-color:#dbe5ed;padding:7px}
+    .lbl-purple,.lbl-blue,.box-header{background:#f1f6fa;color:#23455f}
+    input[type="text"],select{background:#fff;border:1px solid #a8bfce;border-radius:6px;min-height:32px;color:#143b57}
+    :focus-visible{outline:3px solid #098575;outline-offset:1px}
+    .info-btn{background:#285b80;width:18px;height:18px}
+    .hint-red{color:#81511b}
+    .excel-btn:disabled{opacity:.55;cursor:wait}
+    .export-bar,.btn-row{flex-wrap:wrap;gap:8px}
+    @media(max-width:850px){.overview{grid-template-columns:1fr 1fr}#summary{grid-column:1/-1}}
+    @media(max-width:650px){
+      .main-grid{grid-template-columns:minmax(0,1fr)}
+      .main-grid>div{padding:8px}
+      .main-grid>div:first-child .excel-table tr{display:flex;flex-wrap:wrap;align-items:center}
+      .main-grid>div:first-child .excel-table td{flex:1 1 36%;min-width:0;text-align:left;width:auto!important}
+      .main-grid>div:first-child td.lbl-purple,.main-grid>div:first-child td.hint-red{flex-basis:100%}
+      .btn-row{flex-direction:column}
+      .top-bar{padding:12px}.overview div{padding:10px}
+    }
+    @media print{.top-bar a,button,.export-bar a,.kliste-wrap,.export-bar{display:none!important}
+      body{padding:0;background:white}.main-grid>div{overflow:visible}.main-grid{display:block}tr{break-inside:avoid}}
   </style>
 </head>
 <body>
 <div class="page-wrapper">
   <div class="top-bar">
-    <h1>Kabelberechnung</h1>
+    <div><small>ELEKTROPLANUNG</small><h1>Kabelberechnung</h1></div>
     <a href="/logout" class="btn-logout">Abmelden</a>
   </div>
+  <section class="overview" aria-label="Aktuelle Berechnung">
+    <div id="summary" role="status">Prüfungen<strong id="verdict">Noch nicht geprüft</strong></div>
+    <div>Querschnitt<strong id="size">–</strong></div>
+    <div>Betriebsstrom<strong id="current">–</strong></div>
+    <div>Auslastung<strong id="usage">–</strong></div>
+    <div>Spannungsfall<strong id="drop">–</strong></div>
+  </section>
   <div id="error-box" role="alert" class="alert-error" style="{{ '' if error else 'display:none;' }}">{{ error or '' }}</div>
 
   {% macro sel(name) %}<select id="f_{{ name }}" name="{{ name }}">{% for code, text in opts[name] %}<option value="{{ code }}" {{ 'selected' if v[name]==code }}>{{ text }}</option>{% endfor %}</select>{% endmacro %}
@@ -439,8 +485,30 @@
   }
 
   let revision = 0;
+  let impedance = null;
+  const byId = id => document.getElementById(id);
+  form.addEventListener('submit', event => {
+    if (event.submitter?.value === 'reset' && !confirm('Gesamte Kabelliste zurücksetzen?')) event.preventDefault();
+  });
+  function overview(r, checks) {
+    const missing = Object.keys(checks).filter(key => !checks[key]);
+    byId('summary').dataset.state = missing.length ? 'warn' : 'ok';
+    byId('verdict').textContent = missing.length ? 'Prüfen: ' + missing.join(', ') : '4 von 4 erfüllt';
+    byId('size').textContent = Number.isFinite(r.s) ? String(r.s).replace('.', ',') + ' mm²' : '–';
+    byId('current').textContent = Number.isFinite(r.i_b) ? fmt(r.i_b) + ' A' : '–';
+    byId('usage').textContent = fmtPct(r.utilization);
+    byId('drop').textContent = fmtPct(r.du);
+    impedance = Number.isFinite(r.z_g) ? r.z_g : null;
+    btnZgZv.disabled = impedance === null;
+  }
   function invalidate() {
     revision++;
+    impedance = null;
+    btnZgZv.disabled = true;
+    byId('btn-zg-val').textContent = '–';
+    byId('summary').dataset.state = '';
+    byId('verdict').textContent = 'Keine aktuelle Prüfung';
+    for (const id of ['size','current','usage','drop']) byId(id).textContent = '–';
     document.getElementById('advisor-box').style.display = 'none';
     document.querySelectorAll('[id^="r_"]').forEach(el => {
       el.textContent = '–';
@@ -546,9 +614,9 @@
       document.getElementById('r_du').textContent = fmtPct(r.du);
       setStatus(document.getElementById('r_du_status'), r.du_status);
 
-      document.getElementById('r_z_g').textContent = fmt(r.z_g);
+      document.getElementById('r_z_g').textContent = Number.isFinite(r.z_g) ? r.z_g.toFixed(5).replace('.', ',') : fmt(r.z_g);
       if (document.getElementById('info-zg-val')) document.getElementById('info-zg-val').textContent = fmt(r.z_g) + ' Ω';
-      if (document.getElementById('btn-zg-val')) document.getElementById('btn-zg-val').textContent = fmt(r.z_g);
+      if (document.getElementById('btn-zg-val')) document.getElementById('btn-zg-val').textContent = Number.isFinite(r.z_g) ? r.z_g.toFixed(5).replace('.', ',') : fmt(r.z_g);
 
       document.getElementById('r_p_zu').textContent = fmt(r.p_zu) + ' kW';
       document.getElementById('r_s_n').textContent = fmt(r.s_n) + ' kVA';
@@ -574,6 +642,7 @@
       document.getElementById('r_ar_i24').textContent = fmt(r.ausloeseregel.I24);
       setStatus(document.getElementById('r_ar_h25'), r.ausloeseregel.H25);
 
+      overview(r, data.pruefungen);
       await updateAdvisor(payload, token);
     } catch (e) {
       if (token !== revision) return;
@@ -610,9 +679,8 @@
   const btnZgZv = document.getElementById('btn-zg-to-zv');
   if (btnZgZv) {
     btnZgZv.addEventListener('click', () => {
-      const zgTxt = document.getElementById('r_z_g').textContent.trim();
-      if (zgTxt && zgTxt !== '-' && !zgTxt.startsWith('#')) {
-        document.getElementById('f_z_v').value = zgTxt;
+      if (impedance !== null) {
+        document.getElementById('f_z_v').value = String(impedance).replace('.', ',');
         liveCalc();
       }
     });
